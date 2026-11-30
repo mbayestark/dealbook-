@@ -172,16 +172,19 @@ export const update = mutation({
 });
 
 export const setNextAction = mutation({
-  args: { id: v.id("deals"), nextAction: v.string(), nextActionDate: v.string(), assignedTo: v.optional(v.id("users")) },
+  args: { id: v.id("deals"), nextAction: v.string(), nextActionDate: v.string(), assignedTo: v.optional(v.id("users")), reminderAt: v.optional(v.union(v.number(), v.null())) },
   handler: async (ctx, a) => {
     const m = await requireMember(ctx);
     await getOwned(ctx, m, "deals", a.id);
     if (!a.nextAction.trim()) throw new ConvexError("Décrivez la prochaine action");
     if (!isValidDayKey(a.nextActionDate)) throw new ConvexError("Date invalide");
     if (a.assignedTo) await assertMember(ctx, m, a.assignedTo);
+    if (a.reminderAt && a.reminderAt < Date.now() - 60_000) throw new ConvexError("Le rappel doit être dans le futur");
     await ctx.db.patch(a.id, {
       nextAction: a.nextAction.trim(),
       nextActionDate: a.nextActionDate,
+      reminderAt: a.reminderAt ?? undefined,
+      reminderSentAt: undefined,
       ...(a.assignedTo ? { assignedTo: a.assignedTo } : {}),
       updatedBy: m.userId,
       lastTouchedAt: Date.now(),
@@ -220,6 +223,9 @@ export const logInteraction = mutation({
       patch.nextAction = undefined;
       patch.nextActionDate = undefined;
     }
+    // A new next action replaces the old one's reminder.
+    patch.reminderAt = undefined;
+    patch.reminderSentAt = undefined;
     await ctx.db.insert("interactions", { workspaceId: m.workspaceId, dealId: a.dealId, date: a.date, kind: a.kind, summary: a.summary.trim(), authorId: m.userId, createdAt: Date.now() });
     await ctx.db.patch(a.dealId, patch);
   },

@@ -9,7 +9,8 @@ import { DocumentsCard } from "../components/DocumentsCard";
 import { KIND_LABEL, LogInteractionDialog } from "../components/DealDialogs";
 import { ErrorText, Field, Pill } from "../components/ui";
 import { formatAgo, formatDay, formatFCFA } from "../../shared/format";
-import { isStale } from "../../shared/rules";
+import { dayKey, isStale } from "../../shared/rules";
+import { parseLocalDateTime, toLocalDateTime } from "../../shared/digest";
 import { errorMessage } from "../lib/errors";
 import { todayKey } from "../lib/dates";
 
@@ -98,10 +99,13 @@ function NextActionCard({ deal, members, stageOpen, onLog, assigneeName }: { dea
   const [what, setWhat] = useState(deal.nextAction ?? "");
   const [when, setWhen] = useState(deal.nextActionDate ?? todayKey());
   const [who, setWho] = useState<string>(deal.assignedTo);
+  const [remind, setRemind] = useState(deal.reminderAt && !deal.reminderSentAt ? toLocalDateTime(deal.reminderAt) : "");
   const [error, setError] = useState<string | null>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setError(null);
-    try { await set({ id: deal._id, nextAction: what, nextActionDate: when, assignedTo: who as Id<"users"> }); setEditing(false); } catch (err) { setError(errorMessage(err)); }
+    const reminderAt = remind ? parseLocalDateTime(remind) : null;
+    if (remind && reminderAt === null) return setError("Date du rappel invalide.");
+    try { await set({ id: deal._id, nextAction: what, nextActionDate: when, assignedTo: who as Id<"users">, reminderAt }); setEditing(false); } catch (err) { setError(errorMessage(err)); }
   };
   return (
     <section className="card p-5" aria-labelledby="h-next">
@@ -113,17 +117,25 @@ function NextActionCard({ deal, members, stageOpen, onLog, assigneeName }: { dea
             <Field label="Quand" htmlFor="na-when"><input id="na-when" type="date" className="input" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
             <Field label="Qui" htmlFor="na-who"><select id="na-who" className="input" value={who} onChange={(e) => setWho(e.target.value)}>{members.map((m) => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}</select></Field>
           </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="flex-1 basis-56"><Field label="Rappel par e-mail (facultatif, heure de Dakar)" htmlFor="na-remind" hint="Envoyé à la personne responsable, à 15 minutes près."><input id="na-remind" type="datetime-local" className="input" value={remind} onChange={(e) => setRemind(e.target.value)} /></Field></div>
+            {!remind && <button type="button" className="btn btn-sm mb-6" onClick={() => setRemind(`${when}T08:00`)}>Le jour J à 8 h</button>}
+            {remind && <button type="button" className="btn btn-sm mb-6" onClick={() => setRemind("")}>Sans rappel</button>}
+          </div>
           <ErrorText>{error}</ErrorText>
           <div className="flex gap-2"><button className="btn btn-primary">Enregistrer</button><button type="button" className="btn" onClick={() => setEditing(false)}>Annuler</button></div>
         </form>
       ) : (
         <>
           {deal.nextAction ? (
-            <p className="mt-2 text-lg">{deal.nextAction} <span className="text-muted">· {deal.nextActionDate ? formatDay(deal.nextActionDate) : "sans date"} · {assigneeName}</span></p>
+            <>
+              <p className="mt-2 text-lg">{deal.nextAction} <span className="text-muted">· {deal.nextActionDate ? formatDay(deal.nextActionDate) : "sans date"} · {assigneeName}</span></p>
+              {deal.reminderAt && <p className="text-sm text-muted">{deal.reminderSentAt ? "Rappel envoyé" : `Rappel par e-mail le ${formatDay(dayKey(deal.reminderAt))} à ${toLocalDateTime(deal.reminderAt).slice(11)}`}</p>}
+            </>
           ) : <p className="mt-2 font-medium text-amber-900">Aucune prochaine action : cette affaire apparaît dans « À relancer ».</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <button className="btn btn-primary" onClick={onLog}>Noter un échange</button>
-            <button className="btn" onClick={() => { setWhat(deal.nextAction ?? ""); setWhen(deal.nextActionDate ?? todayKey()); setWho(deal.assignedTo); setEditing(true); }}>{deal.nextAction ? "Modifier" : "Définir la prochaine action"}</button>
+            <button className="btn" onClick={() => { setWhat(deal.nextAction ?? ""); setWhen(deal.nextActionDate ?? todayKey()); setWho(deal.assignedTo); setRemind(deal.reminderAt && !deal.reminderSentAt ? toLocalDateTime(deal.reminderAt) : ""); setEditing(true); }}>{deal.nextAction ? "Modifier" : "Définir la prochaine action"}</button>
           </div>
         </>
       )}

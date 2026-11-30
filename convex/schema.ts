@@ -81,11 +81,15 @@ export default defineSchema({
       minCapacity: v.optional(v.number()),
     }),
     lastTouchedAt: v.number(),
+    // One-off email reminder for the next action (phase 4). Cleared when the next action changes.
+    reminderAt: v.optional(v.number()),
+    reminderSentAt: v.optional(v.number()),
     createdBy: v.id("users"),
     updatedBy: v.id("users"),
   })
     .index("by_workspace", ["workspaceId"])
-    .index("by_workspace_seedKey", ["workspaceId", "seedKey"]),
+    .index("by_workspace_seedKey", ["workspaceId", "seedKey"])
+    .index("by_reminder", ["reminderAt"]),
 
   interactions: defineTable({
     workspaceId: v.id("workspaces"),
@@ -112,6 +116,26 @@ export default defineSchema({
   })
     .index("by_workspace", ["workspaceId"])
     .index("by_workspace_seedKey", ["workspaceId", "seedKey"]),
+
+  // Per-person daily digest preferences (phase 4). No row = defaults (shared/digest.ts).
+  digestSettings: defineTable({
+    userId: v.id("users"),
+    enabled: v.boolean(),
+    sendTime: v.string(),
+    days: v.union(v.literal("every"), v.literal("weekdays")),
+    email: v.string(),
+    sections: v.object({ due: v.boolean(), overdue: v.boolean(), stale: v.boolean() }),
+    staleDays: v.union(v.number(), v.null()),
+  }).index("by_user", ["userId"]),
+
+  // One row per person per day: the digest was sent, had nothing to report, or failed. Prevents double sends.
+  digestLog: defineTable({
+    userId: v.id("users"),
+    day: v.string(),
+    status: v.union(v.literal("sending"), v.literal("sent"), v.literal("empty"), v.literal("failed")),
+    error: v.optional(v.string()),
+    at: v.number(),
+  }).index("by_user_day", ["userId", "day"]),
 
   properties: defineTable({
     workspaceId: v.id("workspaces"),

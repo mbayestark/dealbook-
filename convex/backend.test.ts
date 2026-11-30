@@ -1,6 +1,6 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { createUserForSignup } from "./lib/workspace";
@@ -400,5 +400,118 @@ describe("properties, photos, contacts (phase 3)", () => {
     const page = await owner.as.query(api.contacts.get, { id: cId });
     expect(page).toMatchObject({ deals: [{ title: "D" }], owned: [], referred: [{ title: "Hôtel" }] });
     await expect(owner.as.mutation(api.contacts.update, { id: cId, name: "A", organization: "", role: "", phone: "", email: "pas-un-email", notes: "" })).rejects.toThrow("e-mail invalide");
+  });
+});
+
+describe("digest and reminders (phase 4)", () => {
+  type Sent = { to: string[]; subject: string; text: string };
+  const mail = () => {
+    const sent: Sent[] = [];
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("MAIL_FROM", "Dealbook <n@dealbook.test>");
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body))); return new Response("{}", { status: 200 }); });
+    return sent;
+  };
+  afterEach(() => { vi.useRealTimers(); });
+  const at = (iso: string) => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(iso)); };
+
+  async function world() {
+    at("2026-12-01T06:00:00Z");
+    const { t, admin, owner } = await setup();
+    const overdue = await owner.as.mutation(api.deals.create, { title: "MOU DIANTÉ" });
+    await owner.as.mutation(api.deals.setNextAction, { id: overdue, nextAction: "Relancer pour signature", nextActionDate: "2026-11-28" });
+    const today = await owner.as.mutation(api.deals.create, { title: "Site CAETANO" });
+    await owner.as.mutation(api.deals.setNextAction, { id: today, nextAction: "Appeler", nextActionDate: "2026-12-01" });
+    await owner.as.mutation(api.deals.create, { title: "Sans date" }); // stale: no next action date
+    const adminsDeal = await admin.as.mutation(api.deals.create, { title: "Affaire de l’assistant" });
+    return { t, admin, owner, overdue, today, adminsDeal };
+  }
+
+  it("builds each person's digest from their own deals: overdue, today, à relancer", async () => {
+    const { t, owner } = await world();
+    const c = await t.query(internal.digest.contentFor, { userId: owner.userId, now: Date.now() });
+    expect(c?.to).toBe(OWNER);
+    expect(c?.overdue).toMatchObject([{ title: "MOU DIANTÉ", daysLate: 3 }]);
+    expect(c?.due).toMatchObject([{ title: "Site CAETANO" }]);
+    expect(c?.stale.map((x) => x.title)).toEqual(["Sans date"]);
+  });
+
+  it("sends at 07:30 once, never twice the same day; a day with nothing to report sends nothing", async () => {
+    const { t } = await world();
+    const sent = mail();
+    at("2026-12-01T07:15:00Z");
+    await t.action(internal.digest.run, {});
+    expect(sent).toHaveLength(0);
+    at("2026-12-01T07:30:00Z");
+    await t.action(internal.digest.run, {});
+    const toOwner = sent.filter((m) => m.to[0] === OWNER);
+    expect(toOwner).toHaveLength(1);
+    expect(toOwner[0].subject).toBe("2 actions aujourd’hui · 1 à relancer — Mon espace");
+    expect(toOwner[0].text).toContain("MOU DIANTÉ → Relancer pour signature (3 jours de retard) https://dealbook.test/affaires/");
+    // The assistant only has a stale deal: still a digest. Run again: no new email.
+    const count = sent.length;
+    at("2026-12-01T07:45:00Z");
+    await t.action(internal.digest.run, {});
+    expect(sent).toHaveLength(count);
+  });
+
+  it("an empty day is logged and sends nothing; off or weekdays-only are respected", async () => {
+    at("2026-12-05T06:00:00Z"); // Saturday
+    const { t, admin, owner } = await setup();
+    const sent = mail();
+    await owner.as.mutation(api.digest.updateMySettings, { enabled: true, sendTime: "07:30", days: "weekdays", email: "", sections: { due: true, overdue: true, stale: true }, staleDays: null });
+    await admin.as.mutation(api.digest.updateMySettings, { enabled: false, sendTime: "07:30", days: "every", email: "", sections: { due: true, overdue: true, stale: true }, staleDays: null });
+    await owner.as.mutation(api.deals.create, { title: "X" }); // would be stale
+    at("2026-12-05T08:00:00Z");
+    await t.action(internal.digest.run, {});
+    expect(sent).toHaveLength(0);
+    at("2026-12-07T08:00:00Z"); // Monday
+    await t.action(internal.digest.run, {});
+    expect(sent.map((m) => m.to[0])).toEqual([OWNER]);
+    const s = await owner.as.query(api.digest.mySettings, {});
+    expect(s.lastLog).toMatchObject({ day: "2026-12-07", status: "sent" });
+  });
+
+  it("settings: custom address, time and personal threshold; invalid values refused", async () => {
+    const { t, owner } = await world();
+    await owner.as.mutation(api.digest.updateMySettings, { enabled: true, sendTime: "18:00", days: "every", email: "Perso@Example.test", sections: { due: true, overdue: false, stale: false }, staleDays: 30 });
+    const c = await t.query(internal.digest.contentFor, { userId: owner.userId, now: Date.now() });
+    expect(c).toMatchObject({ to: "perso@example.test", overdue: [], stale: [], staleDays: 30 });
+    await expect(owner.as.mutation(api.digest.updateMySettings, { enabled: true, sendTime: "25:00", days: "every", email: "", sections: { due: true, overdue: true, stale: true }, staleDays: null })).rejects.toThrow("Heure invalide");
+    await expect(owner.as.mutation(api.digest.updateMySettings, { enabled: true, sendTime: "07:00", days: "every", email: "x", sections: { due: true, overdue: true, stale: true }, staleDays: null })).rejects.toThrow("e-mail invalide");
+  });
+
+  it("a one-off reminder is emailed once at its time, and a changed next action cancels it", async () => {
+    const { t, owner, today } = await world();
+    const sent = mail();
+    await owner.as.mutation(api.digest.updateMySettings, { enabled: false, sendTime: "07:30", days: "every", email: "", sections: { due: true, overdue: true, stale: true }, staleDays: null });
+    await owner.as.mutation(api.deals.setNextAction, { id: today, nextAction: "Appeler M. Caetano", nextActionDate: "2026-12-01", reminderAt: Date.parse("2026-12-01T10:00:00Z") });
+    at("2026-12-01T09:45:00Z");
+    await t.action(internal.digest.run, {});
+    expect(sent.filter((m) => m.subject.startsWith("Rappel"))).toHaveLength(0);
+    at("2026-12-01T10:00:00Z");
+    await t.action(internal.digest.run, {});
+    at("2026-12-01T10:15:00Z");
+    await t.action(internal.digest.run, {});
+    expect(sent.filter((m) => m.subject === "Rappel : Appeler M. Caetano")).toHaveLength(1);
+
+    await owner.as.mutation(api.deals.setNextAction, { id: today, nextAction: "Envoyer le plan", nextActionDate: "2026-12-02", reminderAt: Date.parse("2026-12-02T09:00:00Z") });
+    await owner.as.mutation(api.deals.logInteraction, { dealId: today, date: "2026-12-01", kind: "call", summary: "Fait", nextAction: "Autre chose", nextActionDate: "2026-12-03" });
+    at("2026-12-02T09:30:00Z");
+    await t.action(internal.digest.run, {});
+    expect(sent.filter((m) => m.subject.startsWith("Rappel"))).toHaveLength(1);
+  });
+
+  it("a reminder in the past is refused", async () => {
+    const { owner, today } = await world();
+    await expect(owner.as.mutation(api.deals.setNextAction, { id: today, nextAction: "a", nextActionDate: "2026-12-01", reminderAt: Date.parse("2026-11-01T10:00:00Z") })).rejects.toThrow("futur");
+  });
+
+  it("the test button sends the caller's digest immediately", async () => {
+    const { owner } = await world();
+    const sent = mail();
+    const r = await owner.as.action(api.digest.sendTest, {});
+    expect(r).toEqual({ status: "sent", to: OWNER });
+    expect(sent[0].subject).toMatch(/^\[Test\] /);
   });
 });

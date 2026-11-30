@@ -2,6 +2,7 @@ import { useAction, useMutation, useQuery } from "convex/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
+import { DigestSettingsCard } from "../components/DigestSettingsCard";
 import { ErrorText, Field } from "../components/ui";
 import { errorMessage } from "../lib/errors";
 
@@ -21,6 +22,7 @@ export function SettingsPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Paramètres</h1>
       <MyProfile name={me.member.displayName} email={me.email} />
+      <DigestSettingsCard />
       {admin && <WorkspaceSettings ws={me.workspace} />}
       {admin && <People />}
       <Categories admin={admin} />
