@@ -51,7 +51,8 @@ describe("helpers", () => {
     expect(normalizeEmail("  Mbaye@Example.COM ")).toBe("mbaye@example.com");
   });
   it("formats in French", () => {
-    expect(formatFCFA(12500000)).toBe("12 500 000 FCFA");
+    expect(formatFCFA(12500000)).toBe("12.500.000\u00a0FCFA");
+    expect(formatFCFA(500)).toBe("500\u00a0FCFA");
     expect(formatDay("2026-11-28")).toBe("28 nov.");
     expect(formatDay("2027-01-05", 2026)).toBe("5 janv. 2027");
     expect(formatLongDay("2026-11-30")).toBe("lundi 30 novembre");
