@@ -7,8 +7,10 @@ import { formatDay } from "../../shared/format";
 import { ALLOWED_DOCUMENT_TYPES, DOCUMENT_ACCEPT, MAX_DOCUMENT_BYTES, documentType, formatBytes } from "../../shared/documents";
 import { dayKey } from "../../shared/rules";
 import { errorMessage } from "../lib/errors";
+import { Icon } from "./icons";
 import { ErrorText } from "./ui";
 
+const SHORT: Record<string, string> = { PDF: "PDF", Image: "IMG", Word: "DOC", Excel: "XLS", PowerPoint: "PPT", Texte: "TXT" };
 const SITE = (import.meta.env.VITE_CONVEX_SITE_URL as string | undefined) ?? "";
 
 /** Opens a document through the authenticated route: the file never gets a permanent public URL. */
@@ -64,28 +66,33 @@ export function DocumentsCard({ target }: { target: Target }) {
   return (
     <section className="card p-5" aria-labelledby="h-docs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="h-docs" className="text-lg font-bold">Documents</h2>
-        <button className="btn btn-sm" disabled={!!busy} onClick={() => input.current?.click()}>+ Ajouter</button>
+        <h2 id="h-docs" className="section-title">Documents {docs && docs.length > 0 && <span className="font-medium text-muted">({docs.length})</span>}</h2>
+        <button className="btn btn-sm" disabled={!!busy} onClick={() => input.current?.click()}><Icon name="plus" className="size-4" />Ajouter</button>
         <input ref={input} type="file" multiple accept={DOCUMENT_ACCEPT} className="sr-only" aria-label="Ajouter des documents"
           onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} />
       </div>
-      <p className="mt-1 text-xs text-muted">PDF, photos, Word, Excel, PowerPoint · 25 Mo maximum par fichier.</p>
+      <p className="mt-0.5 text-xs text-muted">PDF, photos, Word, Excel, PowerPoint · 25 Mo max.</p>
       {busy && <p role="status" className="mt-2 text-sm text-muted">{busy}</p>}
       {docs === undefined ? null : docs.length === 0 ? <p className="mt-3 text-muted">Aucun document.</p> : (
         <ul className="mt-3 divide-y divide-line">
           {docs.map((d) => (
-            <li key={d._id} className="flex flex-wrap items-center gap-2 py-2">
-              <div className="min-w-0 flex-1 basis-40">
+            <li key={d._id} className="flex items-center gap-3 py-2">
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-paper text-[10px] font-bold text-muted" aria-hidden="true">{SHORT[ALLOWED_DOCUMENT_TYPES[d.contentType]] ?? "FIC"}</span>
+              <div className="min-w-0 flex-1">
                 <button className="link block max-w-full truncate text-left" onClick={() => void open(d._id, d.name).catch(() => setError("Impossible d’ouvrir le document."))}>{d.name}</button>
-                <p className="text-xs text-muted">{ALLOWED_DOCUMENT_TYPES[d.contentType] ?? "Fichier"} · {formatBytes(d.size)} · {formatDay(dayKey(d.uploadedAt))} · {d.uploadedByName}</p>
+                <p className="truncate text-xs text-muted">{formatBytes(d.size)} · {formatDay(dayKey(d.uploadedAt))} · {d.uploadedByName}</p>
               </div>
-              <button className="btn btn-sm" onClick={() => void open(d._id, d.name, true).catch(() => setError("Téléchargement impossible."))} aria-label={`Télécharger ${d.name}`}>Télécharger</button>
               {confirm === d._id ? (
-                <>
-                  <button className="btn btn-sm text-red-800" onClick={() => void remove({ id: d._id }).then(() => setConfirm(null), (e) => setError(errorMessage(e)))}>Confirmer</button>
-                  <button className="btn btn-sm" onClick={() => setConfirm(null)}>Annuler</button>
-                </>
-              ) : <button className="btn btn-sm" onClick={() => setConfirm(d._id)} aria-label={`Supprimer ${d.name}`}>Supprimer</button>}
+                <span className="flex shrink-0 gap-1">
+                  <button className="btn btn-sm text-red-800" onClick={() => void remove({ id: d._id }).then(() => setConfirm(null), (e) => setError(errorMessage(e)))}>Supprimer</button>
+                  <button className="btn-icon" onClick={() => setConfirm(null)} aria-label="Annuler"><Icon name="x" className="size-[18px]" /></button>
+                </span>
+              ) : (
+                <span className="flex shrink-0">
+                  <button className="btn-icon" onClick={() => void open(d._id, d.name, true).catch(() => setError("Téléchargement impossible."))} aria-label={`Télécharger ${d.name}`} title="Télécharger"><Icon name="download" className="size-[18px]" /></button>
+                  <button className="btn-icon" onClick={() => setConfirm(d._id)} aria-label={`Supprimer ${d.name}`} title="Supprimer"><Icon name="trash" className="size-[18px]" /></button>
+                </span>
+              )}
             </li>
           ))}
         </ul>

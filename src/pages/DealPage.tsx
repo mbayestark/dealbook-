@@ -7,8 +7,9 @@ import { CategorySelect } from "../components/CategorySelect";
 import { DealPropertiesCard } from "../components/DealPropertiesCard";
 import { DocumentsCard } from "../components/DocumentsCard";
 import { KIND_LABEL, LogInteractionDialog } from "../components/DealDialogs";
+import { Icon } from "../components/icons";
 import { ErrorText, Field, Pill } from "../components/ui";
-import { formatAgo, formatDay, formatFCFA } from "../../shared/format";
+import { formatAgo, formatDay } from "../../shared/format";
 import { dayKey, isStale } from "../../shared/rules";
 import { parseLocalDateTime, toLocalDateTime } from "../../shared/digest";
 import { errorMessage } from "../lib/errors";
@@ -30,39 +31,39 @@ export function DealPage() {
 
   return (
     <>
-      <Link to="/pipeline" className="link text-sm">← Pipeline</Link>
+      <Link to="/pipeline" className="link inline-flex min-h-9 items-center gap-1 text-sm"><Icon name="back" className="size-4" />Pipeline</Link>
       <TitleEditor deal={deal} />
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
         {stage && <Pill color={stage.color}>{stage.name}</Pill>}
         {stale && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">À relancer</span>}
         <span>Créée par {data.createdByName} · modifiée par {data.updatedByName} {formatAgo(deal.lastTouchedAt, Date.now())}</span>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-6">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-5">
           <NextActionCard deal={deal} members={members} stageOpen={(stage?.flag ?? "open") === "open"} onLog={() => setLogOpen(true)} assigneeName={data.assigneeName} />
           <section className="card p-5" aria-labelledby="h-timeline">
             <div className="flex items-center justify-between gap-2">
-              <h2 id="h-timeline" className="text-lg font-bold">Historique des échanges</h2>
-              <button className="btn btn-sm" onClick={() => setLogOpen(true)}>Noter un échange</button>
+              <h2 id="h-timeline" className="section-title">Historique des échanges</h2>
+              <button className="btn btn-sm" onClick={() => setLogOpen(true)}><Icon name="chat" className="size-4" />Noter</button>
             </div>
             {data.interactions.length === 0 ? <p className="mt-3 text-muted">Aucun échange noté.</p> : (
               <ol className="mt-3 space-y-3">
                 {data.interactions.map((i) => (
                   <li key={i._id} className="border-l-2 pl-3" style={{ borderColor: "var(--accent)" }}>
-                    <p className="text-sm text-muted">{formatDay(i.date)} · {KIND_LABEL[i.kind]} · {i.authorName}</p>
+                    <p className="text-xs font-medium text-muted">{formatDay(i.date)} · {KIND_LABEL[i.kind]} · {i.authorName}</p>
                     <p>{i.summary}</p>
                   </li>
                 ))}
               </ol>
             )}
           </section>
-          <NotesCard deal={deal} />
-        </div>
-        <div className="space-y-6">
-          <DetailsCard deal={deal} cats={cats} members={members} />
           <DocumentsCard target={{ kind: "deal", id: deal._id }} />
           <DealPropertiesCard dealId={deal._id} />
+          <NotesCard deal={deal} />
+        </div>
+        <div className="space-y-5">
+          <DetailsCard deal={deal} cats={cats} members={members} />
           <ContactsCard dealId={deal._id} contacts={data.contacts} />
         </div>
       </div>
@@ -77,9 +78,9 @@ function TitleEditor({ deal }: { deal: Doc<"deals"> }) {
   const [title, setTitle] = useState(deal.title);
   useEffect(() => setTitle(deal.title), [deal.title]);
   if (!editing) return (
-    <div className="mt-2 flex items-start gap-2">
-      <h1 className="text-2xl font-bold leading-tight">{deal.title}</h1>
-      <button className="btn btn-sm shrink-0" onClick={() => setEditing(true)}>Renommer</button>
+    <div className="mt-1 flex items-start gap-1">
+      <h1 className="text-xl font-bold leading-tight tracking-tight sm:text-2xl">{deal.title}</h1>
+      <button className="btn-icon -mt-1" onClick={() => setEditing(true)} aria-label="Renommer l’affaire" title="Renommer"><Icon name="edit" className="size-[18px]" /></button>
     </div>
   );
   return (
@@ -109,7 +110,7 @@ function NextActionCard({ deal, members, stageOpen, onLog, assigneeName }: { dea
   };
   return (
     <section className="card p-5" aria-labelledby="h-next">
-      <h2 id="h-next" className="text-lg font-bold">Prochaine action</h2>
+      <h2 id="h-next" className="section-title">Prochaine action</h2>
       {!stageOpen ? <p className="mt-2 text-muted">Étape fermée : aucune action prévue.</p> : editing ? (
         <form onSubmit={submit} className="mt-3 space-y-3" noValidate>
           <Field label="Quoi" htmlFor="na-what"><input id="na-what" className="input" value={what} onChange={(e) => setWhat(e.target.value)} autoFocus /></Field>
@@ -146,15 +147,16 @@ function NextActionCard({ deal, members, stageOpen, onLog, assigneeName }: { dea
 function DetailsCard({ deal, cats, members }: { deal: Doc<"deals">; cats: Doc<"categories">[]; members: Members }) {
   const update = useMutation(api.deals.update);
   const [error, setError] = useState<string | null>(null);
-  const [value, setValue] = useState(deal.estimatedValue?.toString() ?? "");
+  const fmt = (n: number | undefined) => (n === undefined ? "" : n.toLocaleString("fr-FR").replace(/\u202f/g, " "));
+  const [value, setValue] = useState(fmt(deal.estimatedValue));
   const [zones, setZones] = useState(deal.criteria.zones.join(", "));
-  useEffect(() => { setValue(deal.estimatedValue?.toString() ?? ""); setZones(deal.criteria.zones.join(", ")); }, [deal.estimatedValue, deal.criteria.zones]);
+  useEffect(() => { setValue(fmt(deal.estimatedValue)); setZones(deal.criteria.zones.join(", ")); }, [deal.estimatedValue, deal.criteria.zones]);
   const run = async (patch: Parameters<typeof update>[0]) => { setError(null); try { await update(patch); } catch (e) { setError(errorMessage(e)); } };
   const types = cats.filter((c) => c.list === "dealType");
   const stages = cats.filter((c) => c.list === "dealStage");
   return (
     <section className="card space-y-4 p-5" aria-labelledby="h-details">
-      <h2 id="h-details" className="text-lg font-bold">Détails</h2>
+      <h2 id="h-details" className="section-title">Détails</h2>
       <Field label="Étape" htmlFor="d-stage"><CategorySelect id="d-stage" categories={stages} value={deal.stageId} onChange={(v) => v && run({ id: deal._id, stageId: v })} onCreate={(n) => run({ id: deal._id, newStageName: n })} /></Field>
       <Field label="Type" htmlFor="d-type"><CategorySelect id="d-type" categories={types} value={deal.typeId ?? null} allowEmpty emptyLabel="Sans type" onChange={(v) => run({ id: deal._id, typeId: v })} onCreate={(n) => run({ id: deal._id, newTypeName: n })} /></Field>
       <div className="grid grid-cols-2 gap-3">
@@ -172,9 +174,9 @@ function DetailsCard({ deal, cats, members }: { deal: Doc<"deals">; cats: Doc<"c
       <Field label="Responsable" htmlFor="d-who">
         <select id="d-who" className="input" value={deal.assignedTo} onChange={(e) => run({ id: deal._id, assignedTo: e.target.value as Id<"users"> })}>{members.map((m) => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}</select>
       </Field>
-      <Field label="Valeur estimée (FCFA)" htmlFor="d-value" hint={deal.estimatedValue ? formatFCFA(deal.estimatedValue) : undefined}>
-        <input id="d-value" className="input" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))}
-          onBlur={() => { const n = value ? Number(value) : null; if (n !== (deal.estimatedValue ?? null)) void run({ id: deal._id, estimatedValue: n }); }} />
+      <Field label="Valeur estimée (FCFA)" htmlFor="d-value">
+        <input id="d-value" className="input" inputMode="numeric" value={value} onChange={(e) => { const d = e.target.value.replace(/\D/g, ""); setValue(d ? fmt(Number(d)) : ""); }}
+          onBlur={() => { const d = value.replace(/\D/g, ""); const n = d ? Number(d) : null; if (n !== (deal.estimatedValue ?? null)) void run({ id: deal._id, estimatedValue: n }); }} />
       </Field>
       <Field label="Zones recherchées" htmlFor="d-zones" hint="Séparées par des virgules. Servira à proposer des biens (phase suivante).">
         <input id="d-zones" className="input" value={zones} onChange={(e) => setZones(e.target.value)}
@@ -193,7 +195,7 @@ function NotesCard({ deal }: { deal: Doc<"deals"> }) {
   return (
     <section className="card p-5">
       <form onSubmit={async (e) => { e.preventDefault(); await update({ id: deal._id, notes }); setSaved(true); }}>
-        <label htmlFor="d-notes" className="text-lg font-bold">Notes</label>
+        <label htmlFor="d-notes" className="section-title">Notes</label>
         <textarea id="d-notes" className="input mt-2 min-h-28 py-2" value={notes} onChange={(e) => { setNotes(e.target.value); setSaved(false); }} />
         <div className="mt-2 flex items-center gap-3"><button className="btn" disabled={notes === deal.notes}>Enregistrer la note</button>{saved && <span role="status" className="text-sm text-muted">Enregistré.</span>}</div>
       </form>
@@ -211,13 +213,16 @@ function ContactsCard({ dealId, contacts }: { dealId: Id<"deals">; contacts: (Do
   const run = async (f: () => Promise<unknown>) => { setError(null); try { await f(); setQ(""); setAdding(false); } catch (e) { setError(errorMessage(e)); } };
   return (
     <section className="card p-5" aria-labelledby="h-contacts">
-      <h2 id="h-contacts" className="text-lg font-bold">Contacts</h2>
+      <h2 id="h-contacts" className="section-title">Contacts</h2>
       {contacts.length === 0 ? <p className="mt-2 text-muted">Aucun contact lié.</p> : (
         <ul className="mt-2 divide-y divide-line">
           {contacts.map((c) => (
             <li key={c._id} className="flex items-start justify-between gap-2 py-2">
-              <div><Link to={`/contacts/${c._id}`} className="font-semibold hover:underline">{c.name}</Link><p className="text-sm text-muted">{[c.role, c.organization].filter(Boolean).join(" · ")}{c.phone && <> · <a className="link" href={`tel:${c.phone}`}>{c.phone}</a></>}</p></div>
-              <button className="btn btn-sm" onClick={() => run(() => unlink({ linkId: c.linkId }))} aria-label={`Retirer ${c.name}`}>Retirer</button>
+              <div><Link to={`/contacts/${c._id}`} className="font-semibold hover:underline">{c.name}</Link><p className="text-sm text-muted">{[c.role, c.organization, c.phone].filter(Boolean).join(" · ")}</p></div>
+              <span className="flex shrink-0">
+                {c.phone && <a className="btn-icon" href={`tel:${c.phone}`} aria-label={`Appeler ${c.name}`} title="Appeler"><Icon name="phone" className="size-[18px]" /></a>}
+                <button className="btn-icon" onClick={() => run(() => unlink({ linkId: c.linkId }))} aria-label={`Retirer ${c.name}`} title="Retirer"><Icon name="x" className="size-[18px]" /></button>
+              </span>
             </li>
           ))}
         </ul>
@@ -236,7 +241,7 @@ function ContactsCard({ dealId, contacts }: { dealId: Id<"deals">; contacts: (Do
           )}
           <button className="btn btn-sm" onClick={() => setAdding(false)}>Annuler</button>
         </div>
-      ) : <button className="btn mt-3" onClick={() => setAdding(true)}>+ Lier un contact</button>}
+      ) : <button className="btn btn-sm mt-3" onClick={() => setAdding(true)}><Icon name="plus" className="size-4" />Lier un contact</button>}
       <ErrorText>{error}</ErrorText>
     </section>
   );

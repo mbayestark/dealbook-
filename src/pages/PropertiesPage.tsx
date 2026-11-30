@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { AuthedImage } from "../components/AuthedImage";
+import { Icon } from "../components/icons";
 import { CategorySelect } from "../components/CategorySelect";
 import { ContactPicker, contactArgs, type PickedContact } from "../components/ContactPicker";
 import { Dialog, ErrorText, Field, Pill } from "../components/ui";
@@ -27,6 +28,8 @@ export function PropertiesPage() {
   const [maxPrice, setMaxPrice] = useState("");
   const [minCap, setMinCap] = useState("");
   const [adding, setAdding] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const activeFilters = [type, status, maxPrice, minCap].filter(Boolean).length;
   const norm = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
   const filtered = useMemo(() => (props ?? []).filter((p) => {
@@ -44,15 +47,23 @@ export function PropertiesPage() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Biens</h1>
-        <button className="btn btn-primary" onClick={() => setAdding(true)}>+ Ajouter un bien</button>
+        <h1 className="text-2xl font-bold tracking-tight">Biens</h1>
+        <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" className="size-4" />Ajouter un bien</button>
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Field label="Rechercher" htmlFor="pf-q"><input id="pf-q" type="search" className="input" placeholder="Lieu, propriétaire…" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
+      <div className="mt-4 flex gap-2">
+        <div className="flex-1">
+          <label htmlFor="pf-q" className="sr-only">Rechercher un bien</label>
+          <input id="pf-q" type="search" className="input" placeholder="Rechercher : lieu, propriétaire…" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <button className="btn md:hidden" aria-expanded={showFilters} aria-controls="pf-filters" onClick={() => setShowFilters(!showFilters)}>
+          <Icon name="filter" className="size-4" />Filtres{activeFilters ? ` (${activeFilters})` : ""}
+        </button>
+      </div>
+      <div id="pf-filters" className={`mt-3 grid-cols-2 gap-3 md:grid md:grid-cols-4 ${showFilters ? "grid" : "hidden"}`}>
         <Field label="Type" htmlFor="pf-type"><select id="pf-type" className="input" value={type} onChange={(e) => setType(e.target.value)}><option value="">Tous</option>{types.map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}</select></Field>
         <Field label="Statut" htmlFor="pf-status"><select id="pf-status" className="input" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Tous</option>{statuses.map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}</select></Field>
         <Field label="Prix max (FCFA)" htmlFor="pf-price"><input id="pf-price" className="input" inputMode="numeric" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} /></Field>
-        <Field label="Capacité min (personnes)" htmlFor="pf-cap"><input id="pf-cap" className="input" inputMode="numeric" value={minCap} onChange={(e) => setMinCap(e.target.value)} /></Field>
+        <Field label="Capacité min (pers.)" htmlFor="pf-cap"><input id="pf-cap" className="input" inputMode="numeric" value={minCap} onChange={(e) => setMinCap(e.target.value)} /></Field>
       </div>
       <p className="mt-3 text-sm text-muted" aria-live="polite">{filtered.length} bien{filtered.length > 1 ? "s" : ""}{filtered.length !== props.length ? ` sur ${props.length}` : ""}</p>
       {props.length === 0 ? <p className="card mt-3 px-4 py-6 text-muted">Aucun bien pour l’instant. Ajoutez le premier dès que vous en entendez parler.</p> : (
@@ -60,7 +71,7 @@ export function PropertiesPage() {
           {filtered.map((p) => (
             <li key={p._id} className="card overflow-hidden">
               <Link to={`/biens/${p._id}`} className="block hover:bg-paper">
-                {p.coverPhotoId ? <AuthedImage id={p.coverPhotoId} alt="" className="aspect-[4/3] w-full object-cover" /> : <div className="grid aspect-[4/3] place-items-center bg-paper text-sm text-muted">Pas de photo</div>}
+                {p.coverPhotoId ? <AuthedImage id={p.coverPhotoId} alt="" className="aspect-[16/10] w-full object-cover" /> : <div className="grid aspect-[16/10] place-items-center bg-paper text-sm text-muted">Pas de photo</div>}
                 <div className="space-y-1.5 p-3">
                   <p className="font-semibold">{propertyLabel(p)}</p>
                   <div className="flex flex-wrap gap-1.5"><Pill color={p.typeColor}>{p.typeName}</Pill><Pill color={p.statusColor}>{p.statusName}</Pill></div>

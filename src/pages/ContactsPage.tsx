@@ -19,7 +19,7 @@ export function ContactsPage() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Contacts</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Contacts</h1>
         <button className="btn btn-primary" onClick={() => setAdding(true)}>+ Nouveau contact</button>
       </div>
       <div className="mt-4 max-w-md"><Field label="Rechercher" htmlFor="c-q"><input id="c-q" type="search" className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, organisation, téléphone" /></Field></div>
@@ -92,21 +92,21 @@ export function ContactPage() {
   return (
     <>
       <Link to="/contacts" className="link text-sm">← Contacts</Link>
-      <h1 className="mt-2 text-2xl font-bold">{data.contact.name}</h1>
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <h1 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">{data.contact.name}</h1>
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
-          <section className="card p-5"><h2 className="text-lg font-bold">Affaires</h2>
+          <section className="card p-5"><h2 className="section-title">Affaires</h2>
             {data.deals.length ? <ul className="mt-2 space-y-1">{data.deals.map((d) => <li key={d._id}><Link className="link" to={`/affaires/${d._id}`}>{d.title}</Link></li>)}</ul> : <p className="mt-2 text-muted">Aucune.</p>}
           </section>
-          <section className="card p-5"><h2 className="text-lg font-bold">Biens dont il est propriétaire</h2>
+          <section className="card p-5"><h2 className="section-title">Biens dont il est propriétaire</h2>
             {data.owned.length ? <ul className="mt-2 space-y-1">{data.owned.map((p) => <li key={p._id}><Link className="link" to={`/biens/${p._id}`}>{p.title || "Bien"}</Link> <span className="text-muted">{place(p)}</span></li>)}</ul> : <p className="mt-2 text-muted">Aucun.</p>}
           </section>
-          <section className="card p-5"><h2 className="text-lg font-bold">Biens qu’il a apportés</h2>
+          <section className="card p-5"><h2 className="section-title">Biens qu’il a apportés</h2>
             {data.referred.length ? <ul className="mt-2 space-y-1">{data.referred.map((p) => <li key={p._id}><Link className="link" to={`/biens/${p._id}`}>{p.title || "Bien"}</Link> <span className="text-muted">{place(p)}</span></li>)}</ul> : <p className="mt-2 text-muted">Aucun.</p>}
           </section>
         </div>
         <form onSubmit={submit} className="card space-y-3 p-5" noValidate>
-          <h2 className="text-lg font-bold">Coordonnées</h2>
+          <h2 className="section-title">Coordonnées</h2>
           <ContactFields f={f} setF={(x) => { setF(x); setMsg(null); }} />
           {f.phone && <p className="text-sm"><a className="link" href={`tel:${f.phone}`}>Appeler</a> · <a className="link" href={`https://wa.me/${f.phone.replace(/\D/g, "").replace(/^(?=7)/, "221")}`} target="_blank" rel="noopener noreferrer">WhatsApp</a></p>}
           <div className="flex items-center gap-3"><button className="btn btn-primary">Enregistrer</button>{msg && <span role="status" className="text-sm text-muted">{msg}</span>}</div>

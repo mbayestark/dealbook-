@@ -20,7 +20,7 @@ export function SettingsPage() {
   const admin = me.member.role === "admin";
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Paramètres</h1>
+      <h1 className="text-2xl font-bold tracking-tight">Paramètres</h1>
       <MyProfile name={me.member.displayName} email={me.email} />
       <DigestSettingsCard />
       {admin && <WorkspaceSettings ws={me.workspace} />}
@@ -33,7 +33,7 @@ export function SettingsPage() {
 }
 
 function Card({ title, id, children }: { title: string; id: string; children: React.ReactNode }) {
-  return <section className="card p-5" aria-labelledby={id}><h2 id={id} className="mb-4 text-lg font-bold">{title}</h2>{children}</section>;
+  return <section className="card p-5" aria-labelledby={id}><h2 id={id} className="section-title mb-3">{title}</h2>{children}</section>;
 }
 
 function MyProfile({ name, email }: { name: string; email: string }) {

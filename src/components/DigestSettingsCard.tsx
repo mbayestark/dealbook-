@@ -34,7 +34,7 @@ export function DigestSettingsCard() {
   );
   return (
     <section className="card p-5" aria-labelledby="h-digest">
-      <h2 id="h-digest" className="mb-1 text-lg font-bold">Mon résumé quotidien</h2>
+      <h2 id="h-digest" className="section-title mb-1">Mon résumé quotidien</h2>
       <p className="mb-4 text-sm text-muted">Un e-mail avec vos actions du jour, en retard et à relancer. Aucun e-mail les jours sans rien à signaler.</p>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <label className="flex min-h-11 items-center gap-2 font-medium"><input type="checkbox" className="size-5" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} />Recevoir le résumé</label>

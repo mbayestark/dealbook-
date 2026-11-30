@@ -8,7 +8,8 @@
     "build": "tsc -p . && tsc -p convex && vite build",
     "deploy": "node scripts/deploy.mjs",
     "test": "vitest run",
-    "typecheck": "tsc -p . && tsc -p convex"
+    "typecheck": "tsc -p . && tsc -p convex",
+    "demo": "vite --config vite.demo.config.ts --port 5180"
   },
   "dependencies": {
     "@auth/core": "0.41.3",

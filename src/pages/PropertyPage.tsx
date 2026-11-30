@@ -26,9 +26,9 @@ export function PropertyPage() {
   return (
     <>
       <Link to="/biens" className="link text-sm">← Biens</Link>
-      <h1 className="mt-2 text-2xl font-bold">{propertyLabel({ ...p, typeName: type?.name ?? "" })}</h1>
+      <h1 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">{propertyLabel({ ...p, typeName: type?.name ?? "" })}</h1>
       <p className="mt-1 text-sm text-muted">Ajouté par {data.createdByName} · modifié par {data.updatedByName} {formatAgo(p.updatedAt, Date.now())}{p.askingPrice !== undefined && <> · {formatFCFA(p.askingPrice)}</>}</p>
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           <Photos propertyId={p._id} photos={data.photos} />
           <DocumentsCard target={{ kind: "property", id: p._id }} />
@@ -70,7 +70,7 @@ function PropertyForm({ property: p, cats, owner, referrer }: { property: Doc<"p
   };
   return (
     <section className="card space-y-4 p-5" aria-labelledby="h-prop">
-      <h2 id="h-prop" className="text-lg font-bold">Informations</h2>
+      <h2 id="h-prop" className="section-title">Informations</h2>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Type" htmlFor="p-type"><CategorySelect id="p-type" categories={types} value={p.typeId} onChange={(v) => v && run({ typeId: v })} onCreate={(n) => run({ newTypeName: n })} /></Field>
         <Field label="Statut" htmlFor="p-status"><select id="p-status" className="input" value={p.statusId} onChange={(e) => void run({ statusId: e.target.value })}>{statuses.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}</select></Field>
@@ -133,7 +133,7 @@ function Photos({ propertyId, photos }: { propertyId: Id<"properties">; photos: 
   return (
     <section className="card p-5" aria-labelledby="h-photos">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="h-photos" className="text-lg font-bold">Photos <span className="text-muted">({photos.length})</span></h2>
+        <h2 id="h-photos" className="section-title">Photos <span className="text-muted">({photos.length})</span></h2>
         <button className="btn btn-sm" disabled={!!busy} onClick={() => input.current?.click()}>+ Ajouter des photos</button>
         <input ref={input} type="file" accept="image/*" multiple className="sr-only" aria-label="Ajouter des photos" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} />
       </div>
@@ -174,7 +174,7 @@ function LinkedDeals({ propertyId, deals }: { propertyId: Id<"properties">; deal
   const available = (all ?? []).filter((d) => !deals.some((x) => x.dealId === d._id));
   return (
     <section className="card p-5" aria-labelledby="h-pdeals">
-      <h2 id="h-pdeals" className="text-lg font-bold">Affaires liées</h2>
+      <h2 id="h-pdeals" className="section-title">Affaires liées</h2>
       {deals.length === 0 ? <p className="mt-2 text-muted">Ce bien n’est proposé pour aucune affaire.</p> : (
         <ul className="mt-2 divide-y divide-line">
           {deals.map((d) => (

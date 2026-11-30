@@ -5,6 +5,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { formatFCFA } from "../../shared/format";
 import { LINK_STATE } from "../pages/PropertyPage";
+import { Icon } from "./icons";
 import { propertyLabel } from "../pages/PropertiesPage";
 
 /** Properties proposed for a deal (shortlisted / rejected; automatic suggestions arrive with matching). */
@@ -18,12 +19,12 @@ export function DealPropertiesCard({ dealId }: { dealId: Id<"deals"> }) {
   const available = all.filter((p) => !linked.some((l) => l.propertyId === p._id));
   return (
     <section className="card p-5" aria-labelledby="h-dprops">
-      <h2 id="h-dprops" className="text-lg font-bold">Biens proposés</h2>
+      <h2 id="h-dprops" className="section-title">Biens proposés</h2>
       {linked.length === 0 ? <p className="mt-2 text-muted">Aucun bien lié.</p> : (
         <ul className="mt-2 divide-y divide-line">
           {linked.map((l) => (
-            <li key={l.linkId} className="flex flex-wrap items-center gap-2 py-2">
-              <div className="min-w-0 flex-1 basis-40">
+            <li key={l.linkId} className="flex items-center gap-2 py-2">
+              <div className="min-w-0 flex-1">
                 <Link to={`/biens/${l.propertyId}`} className="link">{propertyLabel(l)}</Link>
                 <p className="text-xs text-muted">{[l.area, l.city].filter(Boolean).join(", ")}{l.askingPrice !== null && ` · ${formatFCFA(l.askingPrice)}`}</p>
               </div>
@@ -31,7 +32,7 @@ export function DealPropertiesCard({ dealId }: { dealId: Id<"deals"> }) {
               <select id={`dl-${l.linkId}`} className="input min-h-9 w-auto" value={l.state} onChange={(e) => void link({ dealId, propertyId: l.propertyId, state: e.target.value as "shortlisted" })}>
                 {Object.entries(LINK_STATE).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
               </select>
-              <button className="btn btn-sm" onClick={() => void unlink({ linkId: l.linkId })} aria-label={`Retirer ${propertyLabel(l)}`}>Retirer</button>
+              <button className="btn-icon" onClick={() => void unlink({ linkId: l.linkId })} aria-label={`Retirer ${propertyLabel(l)}`} title="Retirer"><Icon name="x" className="size-[18px]" /></button>
             </li>
           ))}
         </ul>

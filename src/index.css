@@ -5,7 +5,7 @@
   --color-ink: #17221d;
   --color-muted: #55635c;
   --color-line: #dde4e0;
-  --color-paper: #f6f7f5;
+  --color-paper: #f3f5f2;
 }
 
 :root { --accent: #0f766e; }
@@ -20,6 +20,9 @@ dialog::backdrop { background: rgb(15 30 22 / 0.45); }
   .btn-sm { @apply min-h-9 px-3 text-xs; }
   .input { @apply min-h-11 w-full rounded-lg border border-[#b9c4bd] bg-white px-3 text-[15px]; }
   .label { @apply mb-1 block text-[13px] font-medium text-muted; }
-  .card { @apply rounded-xl border border-line bg-white; }
+  /* relative: keeps visually hidden labels inside their card (they otherwise widened the Pipeline page). */
+  .card { @apply relative rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgb(16_40_28/0.04)]; }
+  .btn-icon { @apply inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-ink; }
+  .section-title { @apply text-base font-bold tracking-tight; }
   .link { color: var(--accent); @apply font-medium underline-offset-2 hover:underline; }
 }

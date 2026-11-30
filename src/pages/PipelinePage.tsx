@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { NewDealDialog } from "../components/DealDialogs";
+import { Icon } from "../components/icons";
 import { formatDay, formatFCFA } from "../../shared/format";
 import { errorMessage } from "../lib/errors";
 
@@ -26,8 +27,8 @@ export function PipelinePage() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Pipeline</h1>
-        <button className="btn btn-primary" onClick={() => setNewOpen(true)}>+ Nouvelle affaire</button>
+        <h1 className="text-2xl font-bold tracking-tight">Pipeline</h1>
+        <button className="btn btn-primary" onClick={() => setNewOpen(true)}><Icon name="plus" className="size-4" />Nouvelle affaire</button>
       </div>
       {error && <p role="alert" className="mt-2 text-sm font-medium text-red-800">{error}</p>}
       <div className="-mx-4 mt-4 flex gap-3 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6">
@@ -37,7 +38,7 @@ export function PipelinePage() {
             <section key={s._id} aria-labelledby={`col-${s._id}`}
               onDragOver={(e) => { e.preventDefault(); setOver(s._id); }} onDragLeave={() => setOver(null)}
               onDrop={(e) => { e.preventDefault(); setOver(null); if (dragging) void move(dragging, s._id); setDragging(null); }}
-              className={`flex w-72 shrink-0 flex-col rounded-xl border bg-white/60 ${over === s._id ? "border-2" : "border-line"}`} style={over === s._id ? { borderColor: "var(--accent)" } : undefined}>
+              className={`relative flex w-72 shrink-0 flex-col rounded-2xl border bg-white/60 ${over === s._id ? "border-2" : "border-line"}`} style={over === s._id ? { borderColor: "var(--accent)" } : undefined}>
               <h2 id={`col-${s._id}`} className="flex items-center gap-2 border-b border-line px-3 py-2 text-sm font-bold">
                 <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: s.color }} />{s.name}
                 <span className="ml-auto text-muted">{cards.length}</span>

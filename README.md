@@ -30,6 +30,7 @@ npm test            # business rules + backend (convex-test, in memory)
 npm run typecheck
 node scripts/codegen-offline.mjs   # regenerate convex/_generated without a deployment (deploy regenerates them too)
 ```
+Design demo with fictional data and no backend: `npm run demo` (http://localhost:5180; never deployed).
 Local dev against a dev deployment: `npx convex dev` (needs a Convex login) and `npm run dev` with `VITE_CONVEX_URL`.
 
 ## Deployment (Cloudflare Pages)

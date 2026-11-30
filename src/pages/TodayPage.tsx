@@ -4,11 +4,14 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { LogInteractionDialog, NewDealDialog } from "../components/DealDialogs";
 import { DealRow, type DealListItem } from "../components/DealRow";
+import { Icon } from "../components/icons";
 import { formatAgo, formatLongDay } from "../../shared/format";
 import { actionBucket, isStale } from "../../shared/rules";
 import { todayKey } from "../lib/dates";
 
-/** Aujourd'hui: actions due today and overdue, then stale deals. Defaults to the signed-in person's own actions. */
+const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Aujourd'hui: actions overdue and due today, then deals to chase. Defaults to the signed-in person's own actions. */
 export function TodayPage() {
   const me = useQuery(api.workspace.me);
   const deals = useQuery(api.deals.list);
@@ -30,39 +33,60 @@ export function TodayPage() {
   }, [deals, scope, me, staleDays]);
 
   if (deals === undefined || !me) return <p className="text-muted">Chargement…</p>;
-  const logBtn = (d: DealListItem) => <button className="btn btn-sm" onClick={() => setLogFor(d)} aria-label={`Noter un échange : ${d.title}`}>Noter un échange</button>;
   const total = groups.overdue.length + groups.today.length;
+  const stats = [
+    ["en-retard", "En retard", groups.overdue.length, "text-red-800"],
+    ["aujourdhui", "Aujourd’hui", groups.today.length, ""],
+    ["a-relancer", "À relancer", groups.stale.length, "text-amber-900"],
+  ] as const;
+  const row = (d: DealListItem, note?: string) => <DealRow key={d._id} deal={d} now={now} showAssignee={scope === "all"} onLog={() => setLogFor(d)} note={note} />;
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold capitalize">{formatLongDay(todayKey())}</h1>
-          <p className="text-muted">{total === 0 ? "Aucune action prévue aujourd’hui." : `${total} action${total > 1 ? "s" : ""} à faire, dont ${groups.overdue.length} en retard.`}</p>
+          <h1 className="text-2xl font-bold tracking-tight">{capFirst(formatLongDay(todayKey()))}</h1>
+          <p className="text-muted">{total === 0 ? "Aucune action prévue aujourd’hui." : `${total} action${total > 1 ? "s" : ""} à faire${groups.overdue.length ? `, dont ${groups.overdue.length} en retard` : ""}.`}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <div role="group" aria-label="Afficher" className="flex rounded-lg border border-line bg-white p-0.5">
-            {(["mine", "all"] as const).map((s) => (
-              <button key={s} aria-pressed={scope === s} onClick={() => setScope(s)} className={`min-h-10 rounded-md px-3 text-sm font-semibold ${scope === s ? "text-white" : "text-muted"}`} style={scope === s ? { background: "var(--accent)" } : undefined}>
-                {s === "mine" ? "Mes actions" : "Tout le monde"}
-              </button>
-            ))}
-          </div>
-          <button className="btn btn-primary" onClick={() => setNewOpen(true)}>+ Nouvelle affaire</button>
+        <button className="btn btn-primary hidden sm:inline-flex" onClick={() => setNewOpen(true)}><Icon name="plus" className="size-4" />Nouvelle affaire</button>
+      </div>
+
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid grid-cols-3 gap-2 sm:w-96">
+          {stats.map(([id, label, n, tone]) => (
+            <a key={id} href={`#${id}`} className="card px-3 py-2 hover:bg-paper">
+              <span className={`block text-2xl font-bold ${n ? tone : "text-muted"}`}>{n}</span>
+              <span className="text-xs font-medium text-muted">{label}</span>
+            </a>
+          ))}
+        </div>
+        <div role="group" aria-label="Afficher" className="grid grid-cols-2 rounded-lg border border-line bg-white p-0.5 sm:flex">
+          {(["mine", "all"] as const).map((s) => (
+            <button key={s} aria-pressed={scope === s} onClick={() => setScope(s)} className={`min-h-10 rounded-md px-3 text-sm font-semibold ${scope === s ? "text-white" : "text-muted"}`} style={scope === s ? { background: "var(--accent)" } : undefined}>
+              {s === "mine" ? "Mes actions" : "Tout le monde"}
+            </button>
+          ))}
         </div>
       </div>
 
-      <Section title="En retard" count={groups.overdue.length} empty="Rien en retard.">
-        {groups.overdue.map((d) => <DealRow key={d._id} deal={d} now={now} showAssignee={scope === "all"} action={logBtn(d)} />)}
-      </Section>
-      <Section title="Aujourd’hui" count={groups.today.length} empty="Rien de prévu aujourd’hui.">
-        {groups.today.map((d) => <DealRow key={d._id} deal={d} now={now} showAssignee={scope === "all"} action={logBtn(d)} />)}
-      </Section>
-      <Section title="À relancer" count={groups.stale.length} empty="Aucune affaire en sommeil." note={`Affaires ouvertes sans prochaine date, ou sans activité depuis ${staleDays} jours ou plus.`}>
-        {groups.stale.map((d) => (
-          <DealRow key={d._id} deal={d} now={now} showAssignee={scope === "all"} action={<><span className="text-xs text-muted">Touchée {formatAgo(d.lastTouchedAt, now)}</span>{logBtn(d)}</>} />
-        ))}
-      </Section>
+      {total + groups.stale.length === 0 ? (
+        <div className="card mt-6 px-5 py-8 text-center">
+          <p className="text-lg font-semibold">Tout est à jour.</p>
+          <p className="mt-1 text-muted">Aucune action en retard, rien pour aujourd’hui, rien à relancer.</p>
+        </div>
+      ) : (
+        <>
+          <Section id="en-retard" title="En retard" items={groups.overdue.map((d) => row(d))} />
+          <Section id="aujourdhui" title="Aujourd’hui" items={groups.today.map((d) => row(d))} />
+          <Section id="a-relancer" title="À relancer" note={`Sans prochaine date, ou sans activité depuis ${staleDays} jours ou plus.`}
+            items={groups.stale.map((d) => row(d, `touchée ${formatAgo(d.lastTouchedAt, now)}`))} />
+        </>
+      )}
+
+      {/* Phone: floating "new deal" button above the tab bar */}
+      <button className="fixed right-4 bottom-20 z-20 grid size-14 place-items-center rounded-full text-white shadow-lg sm:hidden" style={{ background: "var(--accent)" }} onClick={() => setNewOpen(true)} aria-label="Nouvelle affaire">
+        <Icon name="plus" className="size-7" />
+      </button>
 
       <NewDealDialog open={newOpen} onClose={() => setNewOpen(false)} />
       {logFor && <LogInteractionDialog open onClose={() => setLogFor(null)} dealId={logFor._id as Id<"deals">} dealTitle={logFor.title} currentStageId={logFor.stageId} />}
@@ -70,12 +94,13 @@ export function TodayPage() {
   );
 }
 
-function Section({ title, count, empty, note, children }: { title: string; count: number; empty: string; note?: string; children: React.ReactNode }) {
+function Section({ id, title, note, items }: { id: string; title: string; note?: string; items: React.ReactNode[] }) {
+  if (items.length === 0) return null;
   return (
-    <section className="mt-6" aria-labelledby={`h-${title}`}>
-      <h2 id={`h-${title}`} className="mb-2 text-lg font-bold">{title} <span className="text-muted">({count})</span></h2>
+    <section id={id} className="mt-6 scroll-mt-20" aria-labelledby={`h-${id}`}>
+      <h2 id={`h-${id}`} className="section-title mb-2">{title} <span className="font-medium text-muted">({items.length})</span></h2>
       {note && <p className="mb-2 text-sm text-muted">{note}</p>}
-      {count === 0 ? <p className="card px-4 py-3 text-muted">{empty}</p> : <ul className="card">{children}</ul>}
+      <ul className="card overflow-hidden">{items}</ul>
     </section>
   );
 }
