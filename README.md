@@ -7,13 +7,20 @@ Database — Project Plan" doc.
 Stack: React + Vite + Tailwind · Convex (database, auth, realtime) · Convex Auth (email + password, invitation only)
 · Cloudflare Pages (frontend, and the build that deploys Convex).
 
-## Built so far (phases 1–2)
-- Workspaces, invitation-only accounts, admin role; every Convex function is scoped to the caller's workspace.
-- Editable category lists (deal types, stages with an open/won/lost/dormant flag, property types and statuses),
+## Built so far (phases 1–4)
+- **Accounts:** invitation only, by email with a personal 7-day link (Resend); admin role; every Convex function is
+  scoped to the caller's workspace.
+- **Categories:** editable lists (deal types, stages with an open/won/lost/dormant flag, property types and statuses),
   "Créer cette catégorie" from any Type/Étape field, archive instead of delete when in use.
-- Aujourd'hui (overdue, today, à relancer; mine / everyone), Pipeline board (drag, or the select on each card),
-  Fiche affaire (next action, "Noter un échange" that requires the next action, history, details, contacts, notes),
-  Paramètres (profile, workspace, people and invitations, categories, seed import).
+- **Deals:** Aujourd'hui (overdue, today, à relancer; mine / everyone), Pipeline board, Fiche affaire (next action with
+  optional email reminder, "Noter un échange" that requires the next action, history, details, contacts, documents,
+  proposed properties, notes).
+- **Biens:** search and filters, quick entry, property page with photos (resized in the browser), documents, owner and
+  referrer, linked deals. **Contacts:** list and contact page (deals, owned and referred properties).
+- **Documents:** uploaded into Convex storage (owner's choice instead of external folder links), 25 MB max, served only
+  through an authenticated route (`/document` on the Convex site URL); no permanent public URLs.
+- **Email:** daily digest per person (settings in Paramètres, test button, last send status) and one-off reminders,
+  sent by a cron every 15 minutes; one claim per person per day prevents double sends.
 - Seed import of the owner's portfolio from a private JSON file (not in git), safe to run twice.
 
 ## Commands
@@ -36,6 +43,8 @@ Convex production deployment: `enduring-beagle-460`. Pages serves `index.html` f
 | `CONVEX_DEPLOY_KEY` | encrypted: production deploy key (Convex dashboard → Settings) |
 | `SITE_URL` | `https://dealbook.mbayediouf.com` |
 | `BOOTSTRAP_ADMIN_EMAIL` | the assistant's email: may create the first workspace, once |
+| `RESEND_API_KEY` | encrypted: Resend key with sending access (domain `mbayediouf.com` verified) |
+| `MAIL_FROM` | `Dealbook <notifications@mbayediouf.com>` |
 
 `scripts/deploy.mjs` generates the Convex Auth signing keys on the first deploy (never printed, stored only on the
 Convex deployment), syncs `SITE_URL` and `BOOTSTRAP_ADMIN_EMAIL`, then runs `convex deploy` and the Vite build.
@@ -47,5 +56,5 @@ Convex deployment), syncs `SITE_URL` and `BOOTSTRAP_ADMIN_EMAIL`, then runs `con
    deals nobody has planned yet.
 
 ## Not yet (later phases)
-Properties, photos, Dossier links and the Contacts screen (3) · email digests, reminders and password reset (4) ·
-matching, Revue hebdo, CSV export (5) · PWA install (6).
+Matching and "new matching properties" in the digest, Revue hebdo, CSV export (5) · PWA install (6) ·
+password reset by email.
