@@ -20,6 +20,9 @@ const convex = (args, { quiet = false } = {}) => {
 
 // 1. Auth signing keys: only if missing, so existing sessions stay valid across deploys.
 const existing = convex(["env", "get", "JWKS"], { quiet: true });
+if (/deploy key|CONVEX_DEPLOY_KEY/i.test(existing.stderr ?? "")) {
+  fail("Convex rejected CONVEX_DEPLOY_KEY. Generate a new Production deploy key in the Convex dashboard and paste it exactly (it starts with \"prod:\", no quotes or spaces).");
+}
 if (existing.status === 0 && existing.stdout.trim()) {
   console.log("✔ Convex Auth keys already set");
 } else {

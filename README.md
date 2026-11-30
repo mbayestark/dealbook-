@@ -26,7 +26,8 @@ node scripts/codegen-offline.mjs   # regenerate convex/_generated without a depl
 Local dev against a dev deployment: `npx convex dev` (needs a Convex login) and `npm run dev` with `VITE_CONVEX_URL`.
 
 ## Deployment (Cloudflare Pages)
-Pages project `dealbook`, connected to this repo:
+Pages project `dealbook` (`dealbook-1uq.pages.dev`, custom domain `dealbook.mbayediouf.com`), connected to this repo.
+Convex production deployment: `enduring-beagle-460`. Pages serves `index.html` for unknown paths (no `_redirects` needed).
 
 | Setting | Value |
 |---|---|
