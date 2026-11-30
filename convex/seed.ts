@@ -47,14 +47,15 @@ export const importSeed = mutation({
     }
 
     for (const d of data.deals) {
-      const typeId = await createCategory(ctx, m, "dealType", d.type);
+      // An empty type means "not classified yet": the owner sets it in the app.
+      const typeId = d.type.trim() ? await createCategory(ctx, m, "dealType", d.type) : undefined;
       const existing = await ctx.db.query("deals").withIndex("by_workspace_seedKey", (q) => q.eq("workspaceId", m.workspaceId).eq("seedKey", d.key)).first();
       let dealId: Id<"deals">;
       if (existing) {
         // A re-run refreshes title, type and zones but never resets the stage or next action the owner has set since.
         // A deal nobody has planned yet (no next action date) moves to the owner once the owner has an account.
         const reassign = counts.ownerFound && !existing.nextActionDate && existing.assignedTo !== assignedTo;
-        await ctx.db.patch(existing._id, { title: d.title, typeId, criteria: { ...existing.criteria, zones: d.zones }, updatedBy: m.userId, ...(reassign ? { assignedTo } : {}) });
+        await ctx.db.patch(existing._id, { title: d.title, ...(typeId ? { typeId } : {}), criteria: { ...existing.criteria, zones: d.zones }, updatedBy: m.userId, ...(reassign ? { assignedTo } : {}) });
         dealId = existing._id;
         counts.dealsUpdated++;
       } else {

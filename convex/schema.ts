@@ -37,6 +37,12 @@ export default defineSchema({
     invitedBy: v.id("users"),
     createdAt: v.number(),
     acceptedAt: v.optional(v.number()),
+    // The link's secret token is never stored: only its SHA-256. A new link (Renvoyer) replaces the hash.
+    tokenHash: v.optional(v.string()),
+    expiresAt: v.optional(v.number()),
+    emailStatus: v.optional(v.union(v.literal("sent"), v.literal("failed"), v.literal("not_configured"))),
+    emailError: v.optional(v.string()),
+    emailSentAt: v.optional(v.number()),
   })
     .index("by_email", ["email"])
     .index("by_workspace", ["workspaceId"]),

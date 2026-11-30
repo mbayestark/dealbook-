@@ -63,6 +63,7 @@ function Workspace() {
           <Route path="/pipeline" element={<PipelinePage />} />
           <Route path="/affaires/:id" element={<DealPage />} />
           <Route path="/parametres" element={<SettingsPage />} />
+          <Route path="/invitation" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

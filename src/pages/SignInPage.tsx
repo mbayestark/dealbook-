@@ -5,8 +5,11 @@ import { ErrorText } from "../components/ui";
 /** Sign in, or "Première connexion": an invited person chooses their password (closed signup, server-checked). */
 export function SignInPage() {
   const { signIn } = useAuthActions();
-  const [flow, setFlow] = useState<"signIn" | "signUp">("signIn");
-  const [email, setEmail] = useState("");
+  // The invitation email links to /invitation?token=…&email=…
+  const params = new URLSearchParams(window.location.search);
+  const inviteToken = window.location.pathname === "/invitation" ? params.get("token") : null;
+  const [flow, setFlow] = useState<"signIn" | "signUp">(inviteToken ? "signUp" : "signIn");
+  const [email, setEmail] = useState(inviteToken ? (params.get("email") ?? "") : "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -17,11 +20,14 @@ export function SignInPage() {
     if (flow === "signUp" && password.length < 10) return setError("Le mot de passe doit contenir au moins 10 caractères.");
     setBusy(true);
     try {
-      await signIn("password", { email: email.trim().toLowerCase(), password, flow });
+      await signIn("password", { email: email.trim().toLowerCase(), password, flow, ...(flow === "signUp" && inviteToken ? { inviteToken } : {}) });
+      if (inviteToken) window.history.replaceState(null, "", "/");
     } catch {
       setError(flow === "signIn"
         ? "E-mail ou mot de passe incorrect."
-        : "Impossible de créer le compte : cette adresse n’est pas invitée, ou elle a déjà un compte (utilisez « Se connecter »).");
+        : inviteToken
+          ? "Impossible de créer le compte : le lien a expiré ou a été remplacé par un plus récent, ou ce compte existe déjà (utilisez « Se connecter »). Demandez un nouveau lien si besoin."
+          : "Impossible de créer le compte : utilisez le lien reçu dans l’e-mail d’invitation.");
     } finally {
       setBusy(false);
     }
@@ -30,14 +36,14 @@ export function SignInPage() {
   return (
     <main className="grid min-h-dvh place-items-center p-4">
       <form onSubmit={submit} className="card w-full max-w-sm p-6" noValidate>
-        <h1 className="text-2xl font-bold">{flow === "signIn" ? "Connexion" : "Première connexion"}</h1>
+        <h1 className="text-2xl font-bold">{flow === "signIn" ? "Connexion" : inviteToken ? "Bienvenue" : "Première connexion"}</h1>
         <p className="mt-1 text-sm text-muted">
           {flow === "signIn" ? "Accès réservé aux personnes invitées." : "Vous avez été invité : choisissez votre mot de passe."}
         </p>
         <div className="mt-5 space-y-4">
           <div>
             <label htmlFor="email" className="label">Adresse e-mail</label>
-            <input id="email" className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input id="email" className="input read-only:bg-paper" type="email" autoComplete="email" required readOnly={!!inviteToken && flow === "signUp"} value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div>
             <label htmlFor="password" className="label">Mot de passe</label>

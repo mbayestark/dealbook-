@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
@@ -70,19 +70,34 @@ function WorkspaceSettings({ ws }: { ws: { name: string; accentColor: string; st
 function People() {
   const members = useQuery(api.workspace.members) ?? [];
   const invites = useQuery(api.workspace.invites) ?? [];
-  const invite = useMutation(api.workspace.invite);
+  const createInvite = useAction(api.invites.create);
+  const resend = useAction(api.invites.resend);
   const revoke = useMutation(api.workspace.revokeInvite);
   const [f, setF] = useState({ email: "", displayName: "", role: "member" as "member" | "admin" });
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const submit = async (e: FormEvent) => { e.preventDefault(); setError(null); try { await invite(f); setF({ email: "", displayName: "", role: "member" }); } catch (err) { setError(errorMessage(err)); } };
+  const [result, setResult] = useState<{ email: string; link: string; emailStatus: "sent" | "failed" | "not_configured" } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const run = async (email: string, f2: () => Promise<{ link: string; emailStatus: "sent" | "failed" | "not_configured" }>) => {
+    setError(null); setResult(null); setCopied(false); setBusy(true);
+    try { const r = await f2(); setResult({ email, ...r }); return true; } catch (err) { setError(errorMessage(err)); return false; } finally { setBusy(false); }
+  };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await run(f.email.trim().toLowerCase(), () => createInvite(f))) setF({ email: "", displayName: "", role: "member" });
+  };
+  const STATUS: Record<string, string> = { sent: "e-mail envoyé", failed: "échec de l’envoi", not_configured: "e-mail non configuré" };
   return (
     <Card title="Personnes" id="h-people">
       <ul className="divide-y divide-line">
         {members.map((m) => <li key={m.userId} className="flex justify-between gap-2 py-2"><span><strong>{m.displayName}</strong> <span className="text-muted">· {m.email}</span></span><span className="text-sm text-muted">{m.role === "admin" ? "Administrateur" : "Membre"}</span></li>)}
         {invites.map((i) => (
-          <li key={i._id} className="flex items-center justify-between gap-2 py-2">
-            <span><strong>{i.displayName}</strong> <span className="text-muted">· {i.email} · invitation en attente</span></span>
-            <button className="btn btn-sm" onClick={() => void revoke({ inviteId: i._id })}>Annuler l’invitation</button>
+          <li key={i._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span><strong>{i.displayName}</strong> <span className="text-muted">· {i.email} · invitation en attente{i.emailStatus ? ` (${STATUS[i.emailStatus]})` : ""}{i.expired ? " · lien expiré" : ""}</span></span>
+            <span className="flex gap-2">
+              <button className="btn btn-sm" disabled={busy} onClick={() => void run(i.email, () => resend({ inviteId: i._id }))}>Renvoyer</button>
+              <button className="btn btn-sm" onClick={() => void revoke({ inviteId: i._id })}>Annuler l’invitation</button>
+            </span>
           </li>
         ))}
       </ul>
@@ -90,9 +105,22 @@ function People() {
         <Field label="Nom" htmlFor="inv-name"><input id="inv-name" className="input" value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} /></Field>
         <Field label="E-mail" htmlFor="inv-email"><input id="inv-email" type="email" className="input" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
         <Field label="Rôle" htmlFor="inv-role"><select id="inv-role" className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as "member" | "admin" })}><option value="member">Membre</option><option value="admin">Administrateur</option></select></Field>
-        <button className="btn btn-primary">Inviter</button>
+        <button className="btn btn-primary" disabled={busy}>{busy ? "Envoi…" : "Inviter"}</button>
       </form>
-      <p className="mt-2 text-sm text-muted">La personne invitée ouvre l’application, choisit « Première connexion » et crée son mot de passe avec cette adresse. Aucun e-mail n’est envoyé pour l’instant.</p>
+      <p className="mt-2 text-sm text-muted">La personne reçoit un e-mail avec un lien personnel, valable 7 jours, pour créer son mot de passe. « Renvoyer » envoie un nouveau lien et désactive l’ancien.</p>
+      {result && (
+        <div role="status" className={`mt-3 rounded-lg px-3 py-2 text-sm ${result.emailStatus === "sent" ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>
+          {result.emailStatus === "sent" ? <p className="font-medium">Invitation envoyée à {result.email}.</p> : (
+            <>
+              <p className="font-medium">{result.emailStatus === "failed" ? "L’e-mail n’a pas pu partir." : "L’envoi d’e-mails n’est pas encore configuré."} Transmettez ce lien à {result.email} (par WhatsApp par exemple) :</p>
+              <div className="mt-2 flex gap-2">
+                <input readOnly aria-label="Lien d’invitation" className="input min-h-9 font-mono text-xs" value={result.link} onFocus={(e) => e.target.select()} />
+                <button className="btn btn-sm" onClick={() => void navigator.clipboard.writeText(result.link).then(() => setCopied(true))}>{copied ? "Copié" : "Copier"}</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
       <ErrorText>{error}</ErrorText>
     </Card>
   );

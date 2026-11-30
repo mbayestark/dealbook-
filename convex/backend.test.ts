@@ -9,20 +9,21 @@ import { modules } from "./test.setup";
 const ADMIN = "assistant@example.test";
 const OWNER = "owner@example.test";
 
-beforeEach(() => { vi.stubEnv("BOOTSTRAP_ADMIN_EMAIL", ADMIN); });
-afterEach(() => { vi.unstubAllEnvs(); });
+beforeEach(() => { vi.stubEnv("BOOTSTRAP_ADMIN_EMAIL", ADMIN); vi.stubEnv("SITE_URL", "https://dealbook.test"); });
+const tokenOf = (link: string) => new URL(link).searchParams.get("token")!;
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 /** Signs up through the same function Convex Auth calls, then returns a client acting as that user. */
-async function signUp(t: ReturnType<typeof convexTest>, email: string) {
-  const userId = await t.run((ctx) => createUserForSignup(ctx as never, email, Date.now()));
+async function signUp(t: ReturnType<typeof convexTest>, email: string, token?: string) {
+  const userId = await t.run((ctx) => createUserForSignup(ctx as never, email, Date.now(), token));
   return { userId, as: t.withIdentity({ subject: `${userId}|session` }) };
 }
 
 async function setup() {
   const t = convexTest(schema, modules);
   const admin = await signUp(t, ADMIN);
-  await admin.as.mutation(api.workspace.invite, { email: OWNER, displayName: "Le propriétaire", role: "member" });
-  const owner = await signUp(t, OWNER);
+  const { link } = await admin.as.action(api.invites.create, { email: OWNER, displayName: "Le propriétaire", role: "member" });
+  const owner = await signUp(t, OWNER, tokenOf(link));
   return { t, admin, owner };
 }
 
@@ -52,6 +53,79 @@ describe("closed signup", () => {
     const me = await owner.as.query(api.workspace.me, {});
     expect(me?.member).toEqual({ role: "member", displayName: "Le propriétaire" });
     await expect(owner.as.mutation(api.workspace.updateSettings, { staleDays: 7 })).rejects.toThrow("administrateur");
+  });
+});
+
+describe("invitations by email", () => {
+  it("without Resend configured, the invite still works and returns the link for the admin to share", async () => {
+    const t = convexTest(schema, modules);
+    const admin = await signUp(t, ADMIN);
+    const r = await admin.as.action(api.invites.create, { email: " Owner@Example.test ", displayName: "Le propriétaire", role: "member" });
+    expect(r.emailStatus).toBe("not_configured");
+    expect(r.link).toMatch(/^https:\/\/dealbook\.test\/invitation\?token=[\w-]{43}&email=owner%40example\.test$/);
+    const pending = await admin.as.query(api.workspace.invites, {});
+    expect(pending[0]).toMatchObject({ email: OWNER, emailStatus: "not_configured", expired: false });
+  });
+  it("sends a French email through Resend with the personal link", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("MAIL_FROM", "Dealbook <notifications@dealbook.test>");
+    const calls: { url: string; body: Record<string, unknown>; auth: string }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ url, body: JSON.parse(String(init.body)), auth: new Headers(init.headers).get("Authorization") ?? "" });
+      return new Response(JSON.stringify({ id: "1" }), { status: 200 });
+    });
+    const t = convexTest(schema, modules);
+    const admin = await signUp(t, ADMIN);
+    const r = await admin.as.action(api.invites.create, { email: OWNER, displayName: "Le propriétaire", role: "member" });
+    expect(r.emailStatus).toBe("sent");
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe("https://api.resend.com/emails");
+    expect(calls[0].auth).toBe("Bearer re_test");
+    expect(calls[0].body).toMatchObject({ from: "Dealbook <notifications@dealbook.test>", to: [OWNER], subject: "Administrateur vous invite sur Mon espace" });
+    expect(String(calls[0].body.html)).toContain("Créer mon mot de passe");
+    expect(String(calls[0].body.text)).toContain(r.link);
+    expect((await admin.as.query(api.workspace.invites, {}))[0].emailStatus).toBe("sent");
+  });
+  it("a Resend error is recorded and reported, and the link still works", async () => {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("MAIL_FROM", "x@dealbook.test");
+    vi.stubGlobal("fetch", async () => new Response("domain not verified", { status: 403 }));
+    const t = convexTest(schema, modules);
+    const admin = await signUp(t, ADMIN);
+    const r = await admin.as.action(api.invites.create, { email: OWNER, displayName: "P", role: "member" });
+    expect(r.emailStatus).toBe("failed");
+    expect((await admin.as.query(api.workspace.invites, {}))[0].emailStatus).toBe("failed");
+    await signUp(t, OWNER, tokenOf(r.link));
+  });
+  it("signing up for an invited address needs the link's token", async () => {
+    const t = convexTest(schema, modules);
+    const admin = await signUp(t, ADMIN);
+    await admin.as.action(api.invites.create, { email: OWNER, displayName: "P", role: "member" });
+    await expect(signUp(t, OWNER)).rejects.toThrow("Lien d’invitation invalide");
+    await expect(signUp(t, OWNER, "a-guessed-token")).rejects.toThrow("Lien d’invitation invalide");
+  });
+  it("Renvoyer issues a new link and the old one stops working", async () => {
+    const t = convexTest(schema, modules);
+    const admin = await signUp(t, ADMIN);
+    const first = await admin.as.action(api.invites.create, { email: OWNER, displayName: "P", role: "member" });
+    const inviteId = (await admin.as.query(api.workspace.invites, {}))[0]._id;
+    const second = await admin.as.action(api.invites.resend, { inviteId });
+    expect(tokenOf(second.link)).not.toBe(tokenOf(first.link));
+    await expect(signUp(t, OWNER, tokenOf(first.link))).rejects.toThrow("invalide");
+    await signUp(t, OWNER, tokenOf(second.link));
+  });
+  it("an expired link is refused", async () => {
+    const t = convexTest(schema, modules);
+    const admin = await signUp(t, ADMIN);
+    const { link } = await admin.as.action(api.invites.create, { email: OWNER, displayName: "P", role: "member" });
+    await expect(t.run((ctx) => createUserForSignup(ctx as never, OWNER, Date.now() + 8 * 86400000, tokenOf(link)))).rejects.toThrow("expiré");
+  });
+  it("only an admin can invite, and an address cannot be invited twice", async () => {
+    const { owner, admin } = await setup();
+    await expect(owner.as.action(api.invites.create, { email: "x@example.test", displayName: "X", role: "member" })).rejects.toThrow("administrateur");
+    await admin.as.action(api.invites.create, { email: "x@example.test", displayName: "X", role: "member" });
+    await expect(admin.as.action(api.invites.create, { email: "x@example.test", displayName: "X", role: "member" })).rejects.toThrow("déjà invitée");
+    await expect(admin.as.action(api.invites.create, { email: OWNER, displayName: "X", role: "member" })).rejects.toThrow("déjà un compte");
   });
 });
 
@@ -147,16 +221,18 @@ describe("seed import", () => {
     deals: [
       { key: "d1", title: "Titre exact , avec faute", type: "Signer un accord", contactKeys: ["c1"], zones: [] },
       { key: "d2", title: "Recherche site", type: "Trouver un site", contactKeys: [], zones: ["Diamniadio"] },
+      { key: "d3", title: "Sans type pour l’instant", type: "", contactKeys: [], zones: [] },
     ],
   };
   it("imports verbatim, assigns to the owner, and is safe to run twice", async () => {
     const { admin, owner } = await setup();
     const first = await admin.as.mutation(api.seed.importSeed, { data: file });
-    expect(first).toMatchObject({ dealsCreated: 2, contactsCreated: 1, links: 1, ownerFound: true });
+    expect(first).toMatchObject({ dealsCreated: 3, contactsCreated: 1, links: 1, ownerFound: true });
     const second = await admin.as.mutation(api.seed.importSeed, { data: file });
-    expect(second).toMatchObject({ dealsCreated: 0, dealsUpdated: 2, contactsCreated: 0, links: 0 });
+    expect(second).toMatchObject({ dealsCreated: 0, dealsUpdated: 3, contactsCreated: 0, links: 0 });
     const list = await owner.as.query(api.deals.list, {});
-    expect(list).toHaveLength(2);
+    expect(list).toHaveLength(3);
+    expect(list.find((d) => d.title === "Sans type pour l’instant")?.typeName).toBeNull();
     const d1 = list.find((d) => d.title === "Titre exact , avec faute")!;
     expect(d1).toMatchObject({ stageName: "Idée", nextActionDate: null, assigneeName: "Le propriétaire", contactNames: ["Contact Un"] });
     const d2 = await owner.as.query(api.deals.get, { id: list.find((d) => d.title === "Recherche site")!._id as Id<"deals"> });
@@ -175,8 +251,8 @@ describe("seed import", () => {
     const admin = await signUp(t, ADMIN);
     expect(await admin.as.mutation(api.seed.importSeed, { data: file })).toMatchObject({ ownerFound: false });
     expect((await admin.as.query(api.deals.list, {})).every((d) => d.assigneeName === "Administrateur")).toBe(true);
-    await admin.as.mutation(api.workspace.invite, { email: OWNER, displayName: "Le propriétaire", role: "member" });
-    await signUp(t, OWNER);
+    const { link } = await admin.as.action(api.invites.create, { email: OWNER, displayName: "Le propriétaire", role: "member" });
+    await signUp(t, OWNER, tokenOf(link));
     const planned = (await admin.as.query(api.deals.list, {}))[0];
     await admin.as.mutation(api.deals.setNextAction, { id: planned._id, nextAction: "Moi", nextActionDate: "2026-12-02" });
     await admin.as.mutation(api.seed.importSeed, { data: file });

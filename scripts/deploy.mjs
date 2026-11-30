@@ -4,6 +4,8 @@
 //   CONVEX_DEPLOY_KEY      (encrypted) production deploy key from the Convex dashboard
 //   SITE_URL               e.g. https://dealbook.mbayediouf.com
 //   BOOTSTRAP_ADMIN_EMAIL  the email allowed to create the first workspace (the assistant)
+//   RESEND_API_KEY         (encrypted, optional) sends invitation emails; without it the admin copies the link
+//   MAIL_FROM              (optional) e.g. "Dealbook <notifications@mbayediouf.com>", on a domain verified in Resend
 // Steps: make sure Convex Auth has its signing keys (generated once, here, never printed or stored elsewhere),
 // sync SITE_URL and BOOTSTRAP_ADMIN_EMAIL to the deployment, then `convex deploy` (functions + schema) and build.
 import { spawnSync } from "node:child_process";
@@ -42,6 +44,12 @@ for (const name of ["SITE_URL", "BOOTSTRAP_ADMIN_EMAIL"]) {
   if (r.status !== 0) fail(`Could not set ${name}: ${r.stderr.split("\n")[0]}`);
 }
 console.log("✔ SITE_URL and BOOTSTRAP_ADMIN_EMAIL synced");
+for (const name of ["RESEND_API_KEY", "MAIL_FROM"]) {
+  if (!process.env[name]) { console.log(`• ${name} not set: invitation emails stay off`); continue; }
+  const r = convex(["env", "set", name, "--", process.env[name]], { quiet: true });
+  if (r.status !== 0) fail(`Could not set ${name}: ${r.stderr.split("\n")[0]}`);
+  console.log(`✔ ${name} synced`);
+}
 
 // 3. Push functions + schema, then build the frontend with VITE_CONVEX_URL pointing at this deployment.
 const r = convex(["deploy", "--cmd", "npm run build", "--cmd-url-env-var-name", "VITE_CONVEX_URL"]);

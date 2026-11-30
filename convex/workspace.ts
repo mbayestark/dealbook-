@@ -2,8 +2,6 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getOwned, requireAdmin, requireMember } from "./lib/access";
-import { normalizeEmail } from "../shared/rules";
-import { role } from "./schema";
 
 /** Who am I: null when signed out, { member: null } when signed in without a workspace. */
 export const me = query({
@@ -68,22 +66,7 @@ export const invites = query({
   handler: async (ctx) => {
     const m = await requireAdmin(ctx);
     const rows = await ctx.db.query("invites").withIndex("by_workspace", (q) => q.eq("workspaceId", m.workspaceId)).collect();
-    return rows.filter((r) => r.acceptedAt === undefined).map((r) => ({ _id: r._id, email: r.email, displayName: r.displayName, role: r.role, createdAt: r.createdAt }));
-  },
-});
-
-export const invite = mutation({
-  args: { email: v.string(), displayName: v.string(), role },
-  handler: async (ctx, args) => {
-    const m = await requireAdmin(ctx);
-    const email = normalizeEmail(args.email);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ConvexError("Adresse e-mail invalide");
-    if (!args.displayName.trim()) throw new ConvexError("Indiquez un nom");
-    const existingUser = await ctx.db.query("users").withIndex("email", (q) => q.eq("email", email)).first();
-    if (existingUser) throw new ConvexError("Cette adresse a déjà un compte");
-    const pending = await ctx.db.query("invites").withIndex("by_email", (q) => q.eq("email", email)).filter((q) => q.eq(q.field("acceptedAt"), undefined)).first();
-    if (pending) throw new ConvexError("Cette adresse est déjà invitée");
-    await ctx.db.insert("invites", { workspaceId: m.workspaceId, email, displayName: args.displayName.trim(), role: args.role, invitedBy: m.userId, createdAt: Date.now() });
+    return rows.filter((r) => r.acceptedAt === undefined).map((r) => ({ _id: r._id, email: r.email, displayName: r.displayName, role: r.role, createdAt: r.createdAt, emailStatus: r.emailStatus ?? null, emailSentAt: r.emailSentAt ?? null, expired: r.expiresAt !== undefined && r.expiresAt < Date.now() }));
   },
 });
 

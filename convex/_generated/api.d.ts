@@ -7,9 +7,13 @@ import type * as contacts from "../contacts.js";
 import type * as deals from "../deals.js";
 import type * as defaults from "../defaults.js";
 import type * as http from "../http.js";
+import type * as invites from "../invites.js";
 import type * as lib_access from "../lib/access.js";
+import type * as lib_email from "../lib/email.js";
+import type * as lib_tokens from "../lib/tokens.js";
 import type * as lib_workspace from "../lib/workspace.js";
 import type * as seed from "../seed.js";
+import type * as test_setup from "../test.setup.js";
 import type * as workspace from "../workspace.js";
 
 declare const fullApi: ApiFromModules<{
@@ -19,9 +23,13 @@ declare const fullApi: ApiFromModules<{
   "deals": typeof deals;
   "defaults": typeof defaults;
   "http": typeof http;
+  "invites": typeof invites;
   "lib/access": typeof lib_access;
+  "lib/email": typeof lib_email;
+  "lib/tokens": typeof lib_tokens;
   "lib/workspace": typeof lib_workspace;
   "seed": typeof seed;
+  "test.setup": typeof test_setup;
   "workspace": typeof workspace;
 }>;
 export declare const api: FilterApi<typeof fullApi, FunctionReference<any, "public">>;
