@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.local
+# Real seed data never goes in git (see README).
+seed/
+*.seed.json

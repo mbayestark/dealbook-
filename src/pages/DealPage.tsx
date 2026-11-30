@@ -1,0 +1,227 @@
+import { useMutation, useQuery } from "convex/react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useParams } from "react-router-dom";
+import { api } from "../../convex/_generated/api";
+import type { Doc, Id } from "../../convex/_generated/dataModel";
+import { CategorySelect } from "../components/CategorySelect";
+import { KIND_LABEL, LogInteractionDialog } from "../components/DealDialogs";
+import { ErrorText, Field, Pill } from "../components/ui";
+import { formatAgo, formatDay, formatFCFA } from "../../shared/format";
+import { isStale } from "../../shared/rules";
+import { errorMessage } from "../lib/errors";
+import { todayKey } from "../lib/dates";
+
+export function DealPage() {
+  const { id } = useParams();
+  const data = useQuery(api.deals.get, { id: id as Id<"deals"> });
+  const cats = useQuery(api.categories.list, {});
+  const members = useQuery(api.workspace.members);
+  const me = useQuery(api.workspace.me);
+  const [logOpen, setLogOpen] = useState(false);
+  if (data === undefined || !cats || !members || !me) return <p className="text-muted">Chargement…</p>;
+  if (data === null) return <p>Affaire introuvable. <Link to="/" className="link">Retour</Link></p>;
+  const { deal } = data;
+  const stage = cats.find((c) => c._id === deal.stageId);
+  const staleDays = "workspace" in me && me.workspace ? me.workspace.staleDays : 14;
+  const stale = isStale({ stageFlag: stage?.flag ?? "open", nextActionDate: deal.nextActionDate, lastTouchedAt: deal.lastTouchedAt }, Date.now(), staleDays);
+
+  return (
+    <>
+      <Link to="/pipeline" className="link text-sm">← Pipeline</Link>
+      <TitleEditor deal={deal} />
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
+        {stage && <Pill color={stage.color}>{stage.name}</Pill>}
+        {stale && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">À relancer</span>}
+        <span>Créée par {data.createdByName} · modifiée par {data.updatedByName} {formatAgo(deal.lastTouchedAt, Date.now())}</span>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-6">
+          <NextActionCard deal={deal} members={members} stageOpen={(stage?.flag ?? "open") === "open"} onLog={() => setLogOpen(true)} assigneeName={data.assigneeName} />
+          <section className="card p-5" aria-labelledby="h-timeline">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="h-timeline" className="text-lg font-bold">Historique des échanges</h2>
+              <button className="btn btn-sm" onClick={() => setLogOpen(true)}>Noter un échange</button>
+            </div>
+            {data.interactions.length === 0 ? <p className="mt-3 text-muted">Aucun échange noté.</p> : (
+              <ol className="mt-3 space-y-3">
+                {data.interactions.map((i) => (
+                  <li key={i._id} className="border-l-2 pl-3" style={{ borderColor: "var(--accent)" }}>
+                    <p className="text-sm text-muted">{formatDay(i.date)} · {KIND_LABEL[i.kind]} · {i.authorName}</p>
+                    <p>{i.summary}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+          <NotesCard deal={deal} />
+        </div>
+        <div className="space-y-6">
+          <DetailsCard deal={deal} cats={cats} members={members} />
+          <ContactsCard dealId={deal._id} contacts={data.contacts} />
+        </div>
+      </div>
+      <LogInteractionDialog open={logOpen} onClose={() => setLogOpen(false)} dealId={deal._id} dealTitle={deal.title} currentStageId={deal.stageId} />
+    </>
+  );
+}
+
+function TitleEditor({ deal }: { deal: Doc<"deals"> }) {
+  const update = useMutation(api.deals.update);
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(deal.title);
+  useEffect(() => setTitle(deal.title), [deal.title]);
+  if (!editing) return (
+    <div className="mt-2 flex items-start gap-2">
+      <h1 className="text-2xl font-bold leading-tight">{deal.title}</h1>
+      <button className="btn btn-sm shrink-0" onClick={() => setEditing(true)}>Renommer</button>
+    </div>
+  );
+  return (
+    <form className="mt-2 flex gap-2" onSubmit={async (e) => { e.preventDefault(); await update({ id: deal._id, title }); setEditing(false); }}>
+      <label htmlFor="deal-title" className="sr-only">Titre</label>
+      <input id="deal-title" className="input text-lg font-semibold" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
+      <button className="btn btn-primary">OK</button><button type="button" className="btn" onClick={() => setEditing(false)}>Annuler</button>
+    </form>
+  );
+}
+
+type Members = { userId: Id<"users">; displayName: string }[];
+
+function NextActionCard({ deal, members, stageOpen, onLog, assigneeName }: { deal: Doc<"deals">; members: Members; stageOpen: boolean; onLog: () => void; assigneeName: string }) {
+  const set = useMutation(api.deals.setNextAction);
+  const [editing, setEditing] = useState(false);
+  const [what, setWhat] = useState(deal.nextAction ?? "");
+  const [when, setWhen] = useState(deal.nextActionDate ?? todayKey());
+  const [who, setWho] = useState<string>(deal.assignedTo);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setError(null);
+    try { await set({ id: deal._id, nextAction: what, nextActionDate: when, assignedTo: who as Id<"users"> }); setEditing(false); } catch (err) { setError(errorMessage(err)); }
+  };
+  return (
+    <section className="card p-5" aria-labelledby="h-next">
+      <h2 id="h-next" className="text-lg font-bold">Prochaine action</h2>
+      {!stageOpen ? <p className="mt-2 text-muted">Étape fermée : aucune action prévue.</p> : editing ? (
+        <form onSubmit={submit} className="mt-3 space-y-3" noValidate>
+          <Field label="Quoi" htmlFor="na-what"><input id="na-what" className="input" value={what} onChange={(e) => setWhat(e.target.value)} autoFocus /></Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Quand" htmlFor="na-when"><input id="na-when" type="date" className="input" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
+            <Field label="Qui" htmlFor="na-who"><select id="na-who" className="input" value={who} onChange={(e) => setWho(e.target.value)}>{members.map((m) => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}</select></Field>
+          </div>
+          <ErrorText>{error}</ErrorText>
+          <div className="flex gap-2"><button className="btn btn-primary">Enregistrer</button><button type="button" className="btn" onClick={() => setEditing(false)}>Annuler</button></div>
+        </form>
+      ) : (
+        <>
+          {deal.nextAction ? (
+            <p className="mt-2 text-lg">{deal.nextAction} <span className="text-muted">· {deal.nextActionDate ? formatDay(deal.nextActionDate) : "sans date"} · {assigneeName}</span></p>
+          ) : <p className="mt-2 font-medium text-amber-900">Aucune prochaine action : cette affaire apparaît dans « À relancer ».</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button className="btn btn-primary" onClick={onLog}>Noter un échange</button>
+            <button className="btn" onClick={() => { setWhat(deal.nextAction ?? ""); setWhen(deal.nextActionDate ?? todayKey()); setWho(deal.assignedTo); setEditing(true); }}>{deal.nextAction ? "Modifier" : "Définir la prochaine action"}</button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function DetailsCard({ deal, cats, members }: { deal: Doc<"deals">; cats: Doc<"categories">[]; members: Members }) {
+  const update = useMutation(api.deals.update);
+  const [error, setError] = useState<string | null>(null);
+  const [value, setValue] = useState(deal.estimatedValue?.toString() ?? "");
+  const [zones, setZones] = useState(deal.criteria.zones.join(", "));
+  useEffect(() => { setValue(deal.estimatedValue?.toString() ?? ""); setZones(deal.criteria.zones.join(", ")); }, [deal.estimatedValue, deal.criteria.zones]);
+  const run = async (patch: Parameters<typeof update>[0]) => { setError(null); try { await update(patch); } catch (e) { setError(errorMessage(e)); } };
+  const types = cats.filter((c) => c.list === "dealType");
+  const stages = cats.filter((c) => c.list === "dealStage");
+  return (
+    <section className="card space-y-4 p-5" aria-labelledby="h-details">
+      <h2 id="h-details" className="text-lg font-bold">Détails</h2>
+      <Field label="Étape" htmlFor="d-stage"><CategorySelect id="d-stage" categories={stages} value={deal.stageId} onChange={(v) => v && run({ id: deal._id, stageId: v })} onCreate={(n) => run({ id: deal._id, newStageName: n })} /></Field>
+      <Field label="Type" htmlFor="d-type"><CategorySelect id="d-type" categories={types} value={deal.typeId ?? null} allowEmpty emptyLabel="Sans type" onChange={(v) => run({ id: deal._id, typeId: v })} onCreate={(n) => run({ id: deal._id, newTypeName: n })} /></Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Priorité" htmlFor="d-prio">
+          <select id="d-prio" className="input" value={deal.priority} onChange={(e) => run({ id: deal._id, priority: e.target.value as Doc<"deals">["priority"] })}>
+            <option value="high">Haute</option><option value="normal">Normale</option><option value="low">Basse</option>
+          </select>
+        </Field>
+        <Field label="En attente de" htmlFor="d-wait">
+          <select id="d-wait" className="input" value={deal.waitingOn} onChange={(e) => run({ id: deal._id, waitingOn: e.target.value as "us" | "them" })}>
+            <option value="us">Nous</option><option value="them">L’autre partie</option>
+          </select>
+        </Field>
+      </div>
+      <Field label="Responsable" htmlFor="d-who">
+        <select id="d-who" className="input" value={deal.assignedTo} onChange={(e) => run({ id: deal._id, assignedTo: e.target.value as Id<"users"> })}>{members.map((m) => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}</select>
+      </Field>
+      <Field label="Valeur estimée (FCFA)" htmlFor="d-value" hint={deal.estimatedValue ? formatFCFA(deal.estimatedValue) : undefined}>
+        <input id="d-value" className="input" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))}
+          onBlur={() => { const n = value ? Number(value) : null; if (n !== (deal.estimatedValue ?? null)) void run({ id: deal._id, estimatedValue: n }); }} />
+      </Field>
+      <Field label="Zones recherchées" htmlFor="d-zones" hint="Séparées par des virgules. Servira à proposer des biens (phase suivante).">
+        <input id="d-zones" className="input" value={zones} onChange={(e) => setZones(e.target.value)}
+          onBlur={() => { const z = zones.split(",").map((s) => s.trim()).filter(Boolean); if (z.join("|") !== deal.criteria.zones.join("|")) void run({ id: deal._id, zones: z }); }} />
+      </Field>
+      <ErrorText>{error}</ErrorText>
+    </section>
+  );
+}
+
+function NotesCard({ deal }: { deal: Doc<"deals"> }) {
+  const update = useMutation(api.deals.update);
+  const [notes, setNotes] = useState(deal.notes);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => setNotes(deal.notes), [deal.notes]);
+  return (
+    <section className="card p-5">
+      <form onSubmit={async (e) => { e.preventDefault(); await update({ id: deal._id, notes }); setSaved(true); }}>
+        <label htmlFor="d-notes" className="text-lg font-bold">Notes</label>
+        <textarea id="d-notes" className="input mt-2 min-h-28 py-2" value={notes} onChange={(e) => { setNotes(e.target.value); setSaved(false); }} />
+        <div className="mt-2 flex items-center gap-3"><button className="btn" disabled={notes === deal.notes}>Enregistrer la note</button>{saved && <span role="status" className="text-sm text-muted">Enregistré.</span>}</div>
+      </form>
+    </section>
+  );
+}
+
+function ContactsCard({ dealId, contacts }: { dealId: Id<"deals">; contacts: (Doc<"contacts"> & { linkId: Id<"dealContacts"> })[] }) {
+  const link = useMutation(api.deals.linkContact);
+  const unlink = useMutation(api.deals.unlinkContact);
+  const [q, setQ] = useState("");
+  const results = useQuery(api.contacts.search, q.trim() ? { q } : "skip");
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (f: () => Promise<unknown>) => { setError(null); try { await f(); setQ(""); setAdding(false); } catch (e) { setError(errorMessage(e)); } };
+  return (
+    <section className="card p-5" aria-labelledby="h-contacts">
+      <h2 id="h-contacts" className="text-lg font-bold">Contacts</h2>
+      {contacts.length === 0 ? <p className="mt-2 text-muted">Aucun contact lié.</p> : (
+        <ul className="mt-2 divide-y divide-line">
+          {contacts.map((c) => (
+            <li key={c._id} className="flex items-start justify-between gap-2 py-2">
+              <div><p className="font-semibold">{c.name}</p><p className="text-sm text-muted">{[c.role, c.organization].filter(Boolean).join(" · ")}{c.phone && <> · <a className="link" href={`tel:${c.phone}`}>{c.phone}</a></>}</p></div>
+              <button className="btn btn-sm" onClick={() => run(() => unlink({ linkId: c.linkId }))} aria-label={`Retirer ${c.name}`}>Retirer</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding ? (
+        <div className="mt-3 space-y-2">
+          <label htmlFor="c-q" className="label">Chercher ou créer un contact</label>
+          <input id="c-q" className="input" value={q} onChange={(e) => setQ(e.target.value)} autoFocus placeholder="Nom ou organisation" />
+          {q.trim() && (
+            <ul className="rounded-lg border border-line">
+              {(results ?? []).map((r) => (
+                <li key={r._id}><button className="w-full px-3 py-2 text-left hover:bg-paper" onClick={() => run(() => link({ dealId, contactId: r._id }))}>{r.name}{r.organization && <span className="text-muted"> · {r.organization}</span>}</button></li>
+              ))}
+              <li><button className="link w-full px-3 py-2 text-left" onClick={() => run(() => link({ dealId, newContact: { name: q.trim(), organization: "", role: "", phone: "", email: "" } }))}>+ Créer « {q.trim()} »</button></li>
+            </ul>
+          )}
+          <button className="btn btn-sm" onClick={() => setAdding(false)}>Annuler</button>
+        </div>
+      ) : <button className="btn mt-3" onClick={() => setAdding(true)}>+ Lier un contact</button>}
+      <ErrorText>{error}</ErrorText>
+    </section>
+  );
+}

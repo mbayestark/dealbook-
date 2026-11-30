@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-ink: #17221d;
+  --color-muted: #55635c;
+  --color-line: #dde4e0;
+  --color-paper: #f6f7f5;
+}
+
+:root { --accent: #0f766e; }
+body { background: var(--color-paper); color: var(--color-ink); -webkit-text-size-adjust: 100%; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 70%, white); outline-offset: 2px; }
+dialog::backdrop { background: rgb(15 30 22 / 0.45); }
+
+@layer components {
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-semibold whitespace-nowrap hover:bg-paper disabled:opacity-50; }
+  .btn-primary { @apply border-transparent text-white; background: var(--accent); }
+  .btn-primary:hover { background: color-mix(in srgb, var(--accent) 85%, black); }
+  .btn-sm { @apply min-h-9 px-3 text-xs; }
+  .input { @apply min-h-11 w-full rounded-lg border border-[#b9c4bd] bg-white px-3 text-[15px]; }
+  .label { @apply mb-1 block text-[13px] font-medium text-muted; }
+  .card { @apply rounded-xl border border-line bg-white; }
+  .link { color: var(--accent); @apply font-medium underline-offset-2 hover:underline; }
+}

@@ -1,0 +1,179 @@
+import { useMutation, useQuery } from "convex/react";
+import { useEffect, useState, type FormEvent } from "react";
+import { api } from "../../convex/_generated/api";
+import type { Doc, Id } from "../../convex/_generated/dataModel";
+import { ErrorText, Field } from "../components/ui";
+import { errorMessage } from "../lib/errors";
+
+const LISTS = [
+  ["dealType", "Types d’affaires"],
+  ["dealStage", "Étapes"],
+  ["propertyType", "Types de biens"],
+  ["propertyStatus", "Statuts de biens"],
+] as const;
+const FLAGS = [["open", "Ouverte"], ["won", "Gagnée"], ["lost", "Perdue"], ["dormant", "En sommeil"]] as const;
+
+export function SettingsPage() {
+  const me = useQuery(api.workspace.me);
+  if (!me || !("workspace" in me) || !me.workspace || !me.member) return <p className="text-muted">Chargement…</p>;
+  const admin = me.member.role === "admin";
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">Paramètres</h1>
+      <MyProfile name={me.member.displayName} email={me.email} />
+      {admin && <WorkspaceSettings ws={me.workspace} />}
+      {admin && <People />}
+      <Categories admin={admin} />
+      {admin && <SeedImport />}
+      {!admin && <p className="text-sm text-muted">Les autres réglages sont réservés à l’administrateur de l’espace.</p>}
+    </div>
+  );
+}
+
+function Card({ title, id, children }: { title: string; id: string; children: React.ReactNode }) {
+  return <section className="card p-5" aria-labelledby={id}><h2 id={id} className="mb-4 text-lg font-bold">{title}</h2>{children}</section>;
+}
+
+function MyProfile({ name, email }: { name: string; email: string }) {
+  const save = useMutation(api.workspace.updateMyName);
+  const [v, setV] = useState(name);
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <Card title="Mon profil" id="h-me">
+      <form className="flex flex-wrap items-end gap-3" onSubmit={async (e) => { e.preventDefault(); try { await save({ displayName: v }); setMsg("Enregistré."); } catch (err) { setMsg(errorMessage(err)); } }}>
+        <div className="min-w-64 flex-1"><Field label="Nom affiché" htmlFor="me-name" hint={email}><input id="me-name" className="input" value={v} onChange={(e) => setV(e.target.value)} /></Field></div>
+        <button className="btn btn-primary">Enregistrer</button>
+        {msg && <span role="status" className="text-sm text-muted">{msg}</span>}
+      </form>
+    </Card>
+  );
+}
+
+function WorkspaceSettings({ ws }: { ws: { name: string; accentColor: string; staleDays: number } }) {
+  const save = useMutation(api.workspace.updateSettings);
+  const [f, setF] = useState(ws);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => setF(ws), [ws]);
+  const submit = async (e: FormEvent) => { e.preventDefault(); setMsg(null); try { await save(f); setMsg("Enregistré."); } catch (err) { setMsg(errorMessage(err)); } };
+  return (
+    <Card title="Espace de travail" id="h-ws">
+      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-3" noValidate>
+        <Field label="Nom de l’application" htmlFor="ws-name"><input id="ws-name" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label="Couleur principale" htmlFor="ws-color"><input id="ws-color" type="color" className="input h-11 p-1" value={f.accentColor} onChange={(e) => setF({ ...f, accentColor: e.target.value })} /></Field>
+        <Field label="Seuil « à relancer » (jours)" htmlFor="ws-stale"><input id="ws-stale" type="number" min={1} max={365} className="input" value={f.staleDays} onChange={(e) => setF({ ...f, staleDays: Number(e.target.value) })} /></Field>
+        <div className="flex items-center gap-3 sm:col-span-3"><button className="btn btn-primary">Enregistrer</button>{msg && <span role="status" className="text-sm text-muted">{msg}</span>}</div>
+      </form>
+    </Card>
+  );
+}
+
+function People() {
+  const members = useQuery(api.workspace.members) ?? [];
+  const invites = useQuery(api.workspace.invites) ?? [];
+  const invite = useMutation(api.workspace.invite);
+  const revoke = useMutation(api.workspace.revokeInvite);
+  const [f, setF] = useState({ email: "", displayName: "", role: "member" as "member" | "admin" });
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => { e.preventDefault(); setError(null); try { await invite(f); setF({ email: "", displayName: "", role: "member" }); } catch (err) { setError(errorMessage(err)); } };
+  return (
+    <Card title="Personnes" id="h-people">
+      <ul className="divide-y divide-line">
+        {members.map((m) => <li key={m.userId} className="flex justify-between gap-2 py-2"><span><strong>{m.displayName}</strong> <span className="text-muted">· {m.email}</span></span><span className="text-sm text-muted">{m.role === "admin" ? "Administrateur" : "Membre"}</span></li>)}
+        {invites.map((i) => (
+          <li key={i._id} className="flex items-center justify-between gap-2 py-2">
+            <span><strong>{i.displayName}</strong> <span className="text-muted">· {i.email} · invitation en attente</span></span>
+            <button className="btn btn-sm" onClick={() => void revoke({ inviteId: i._id })}>Annuler l’invitation</button>
+          </li>
+        ))}
+      </ul>
+      <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end" noValidate>
+        <Field label="Nom" htmlFor="inv-name"><input id="inv-name" className="input" value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} /></Field>
+        <Field label="E-mail" htmlFor="inv-email"><input id="inv-email" type="email" className="input" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+        <Field label="Rôle" htmlFor="inv-role"><select id="inv-role" className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as "member" | "admin" })}><option value="member">Membre</option><option value="admin">Administrateur</option></select></Field>
+        <button className="btn btn-primary">Inviter</button>
+      </form>
+      <p className="mt-2 text-sm text-muted">La personne invitée ouvre l’application, choisit « Première connexion » et crée son mot de passe avec cette adresse. Aucun e-mail n’est envoyé pour l’instant.</p>
+      <ErrorText>{error}</ErrorText>
+    </Card>
+  );
+}
+
+function Categories({ admin }: { admin: boolean }) {
+  const all = useQuery(api.categories.list, { includeArchived: true });
+  if (!all) return null;
+  return (
+    <Card title="Catégories" id="h-cats">
+      <p className="mb-4 text-sm text-muted">Chaque liste se modifie ici : ajouter, renommer, réordonner, changer la couleur, archiver. Une catégorie utilisée ne peut pas être supprimée, seulement archivée.</p>
+      <div className="grid gap-6 lg:grid-cols-2">{LISTS.map(([list, label]) => <CategoryList key={list} list={list} label={label} items={all.filter((c) => c.list === list)} admin={admin} />)}</div>
+    </Card>
+  );
+}
+
+function CategoryList({ list, label, items, admin }: { list: Doc<"categories">["list"]; label: string; items: Doc<"categories">[]; admin: boolean }) {
+  const create = useMutation(api.categories.create);
+  const update = useMutation(api.categories.update);
+  const reorder = useMutation(api.categories.reorder);
+  const remove = useMutation(api.categories.remove);
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const run = async (f: () => Promise<unknown>) => { setError(null); try { await f(); } catch (e) { setError(errorMessage(e)); } };
+  const active = items.filter((c) => !c.archived);
+  const archived = items.filter((c) => c.archived);
+  const move = (i: number, d: -1 | 1) => { const ids = active.map((c) => c._id); [ids[i], ids[i + d]] = [ids[i + d], ids[i]]; void run(() => reorder({ list, ids })); };
+  return (
+    <div>
+      <h3 className="mb-2 font-semibold">{label}</h3>
+      <ul className="divide-y divide-line rounded-lg border border-line">
+        {active.map((c, i) => (
+          <li key={c._id} className="flex flex-wrap items-center gap-2 px-2 py-1.5">
+            {admin ? <>
+              <input aria-label={`Couleur de ${c.name}`} type="color" className="size-9 shrink-0 cursor-pointer rounded border border-line" defaultValue={c.color} onBlur={(e) => e.target.value !== c.color && void run(() => update({ id: c._id, color: e.target.value }))} />
+              <input aria-label={`Nom de ${c.name}`} className="input min-h-9 flex-1 basis-32" defaultValue={c.name} onBlur={(e) => e.target.value.trim() !== c.name && void run(() => update({ id: c._id, name: e.target.value }))} />
+              {list === "dealStage" && (
+                <select aria-label={`Comportement de ${c.name}`} className="input min-h-9 w-auto" value={c.flag ?? "open"} onChange={(e) => void run(() => update({ id: c._id, flag: e.target.value as NonNullable<Doc<"categories">["flag"]> }))}>
+                  {FLAGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              )}
+              <button className="btn btn-sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Monter ${c.name}`}>↑</button>
+              <button className="btn btn-sm" disabled={i === active.length - 1} onClick={() => move(i, 1)} aria-label={`Descendre ${c.name}`}>↓</button>
+              <button className="btn btn-sm" onClick={() => void run(() => update({ id: c._id, archived: true }))}>Archiver</button>
+              <button className="btn btn-sm text-red-800" onClick={() => void run(() => remove({ id: c._id as Id<"categories"> }))}>Supprimer</button>
+            </> : <span className="flex items-center gap-2 py-1"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: c.color }} />{c.name}{list === "dealStage" && <span className="text-xs text-muted">({FLAGS.find((f) => f[0] === c.flag)?.[1]})</span>}</span>}
+          </li>
+        ))}
+      </ul>
+      {admin && archived.length > 0 && (
+        <p className="mt-2 text-sm text-muted">Archivées : {archived.map((c, i) => <span key={c._id}>{i > 0 && ", "}{c.name} <button className="link" onClick={() => void run(() => update({ id: c._id, archived: false }))}>restaurer</button></span>)}</p>
+      )}
+      <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void run(async () => { await create({ list, name }); setName(""); }); }}>
+        <label htmlFor={`new-${list}`} className="sr-only">Nouvelle entrée : {label}</label>
+        <input id={`new-${list}`} className="input min-h-9" placeholder="Nouvelle entrée" value={name} onChange={(e) => setName(e.target.value)} />
+        <button className="btn btn-sm">Ajouter</button>
+      </form>
+      <ErrorText>{error}</ErrorText>
+    </div>
+  );
+}
+
+function SeedImport() {
+  const importSeed = useMutation(api.seed.importSeed);
+  const [result, setResult] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const onFile = async (file: File) => {
+    setError(null); setResult(null);
+    try {
+      const data = JSON.parse(await file.text());
+      const r = await importSeed({ data });
+      setResult(`${r.dealsCreated} affaire(s) créée(s), ${r.dealsUpdated} mise(s) à jour · ${r.contactsCreated} contact(s) créé(s), ${r.contactsUpdated} mis à jour · ${r.links} lien(s).${r.ownerFound ? "" : " Le propriétaire n’a pas encore de compte : les affaires vous sont attribuées pour l’instant."}`);
+    } catch (e) { setError(e instanceof SyntaxError ? "Fichier illisible (JSON attendu)." : errorMessage(e)); }
+  };
+  return (
+    <Card title="Données initiales" id="h-seed">
+      <p className="text-sm text-muted">Importez le fichier du portefeuille (JSON). Il n’est pas stocké dans le code. Relancer l’import met à jour sans créer de doublons, et ne touche pas aux étapes ni aux prochaines actions déjà saisies.</p>
+      <label htmlFor="seed-file" className="label mt-3">Fichier</label>
+      <input id="seed-file" type="file" accept="application/json,.json" className="input pt-2" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
+      {result && <p role="status" className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900">{result}</p>}
+      <ErrorText>{error}</ErrorText>
+    </Card>
+  );
+}

@@ -1,0 +1,191 @@
+import { convexTest } from "convex-test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import schema from "./schema";
+import { createUserForSignup } from "./lib/workspace";
+import { modules } from "./test.setup";
+
+const ADMIN = "assistant@example.test";
+const OWNER = "owner@example.test";
+
+beforeEach(() => { vi.stubEnv("BOOTSTRAP_ADMIN_EMAIL", ADMIN); });
+afterEach(() => { vi.unstubAllEnvs(); });
+
+/** Signs up through the same function Convex Auth calls, then returns a client acting as that user. */
+async function signUp(t: ReturnType<typeof convexTest>, email: string) {
+  const userId = await t.run((ctx) => createUserForSignup(ctx as never, email, Date.now()));
+  return { userId, as: t.withIdentity({ subject: `${userId}|session` }) };
+}
+
+async function setup() {
+  const t = convexTest(schema, modules);
+  const admin = await signUp(t, ADMIN);
+  await admin.as.mutation(api.workspace.invite, { email: OWNER, displayName: "Le propriétaire", role: "member" });
+  const owner = await signUp(t, OWNER);
+  return { t, admin, owner };
+}
+
+describe("closed signup", () => {
+  it("lets the bootstrap admin create the first workspace with French default categories", async () => {
+    const t = convexTest(schema, modules);
+    const admin = await signUp(t, "  Assistant@Example.test ");
+    const me = await admin.as.query(api.workspace.me, {});
+    expect(me?.member?.role).toBe("admin");
+    const cats = await admin.as.query(api.categories.list, {});
+    expect(cats.filter((c) => c.list === "dealStage").map((c) => `${c.name}:${c.flag}`)).toEqual([
+      "Idée:open", "Premier contact:open", "En discussion:open", "Proposition ou document:open", "Signée ou conclue:won", "En sommeil ou perdue:dormant",
+    ]);
+    expect(cats.filter((c) => c.list === "propertyType")).toHaveLength(7);
+  });
+  it("refuses anyone without an invitation", async () => {
+    const t = convexTest(schema, modules);
+    await signUp(t, ADMIN);
+    await expect(t.run((ctx) => createUserForSignup(ctx as never, "stranger@example.test", Date.now()))).rejects.toThrow("Aucune invitation");
+  });
+  it("the bootstrap email cannot create a second workspace", async () => {
+    const { t } = await setup();
+    await expect(t.run((ctx) => createUserForSignup(ctx as never, ADMIN, Date.now()))).rejects.toThrow("Aucune invitation");
+  });
+  it("an invited person joins the inviter's workspace as a member", async () => {
+    const { owner } = await setup();
+    const me = await owner.as.query(api.workspace.me, {});
+    expect(me?.member).toEqual({ role: "member", displayName: "Le propriétaire" });
+    await expect(owner.as.mutation(api.workspace.updateSettings, { staleDays: 7 })).rejects.toThrow("administrateur");
+  });
+});
+
+describe("workspace scoping", () => {
+  it("a user of another workspace can neither read nor change a deal", async () => {
+    const { t, admin } = await setup();
+    const dealId = await admin.as.mutation(api.deals.create, { title: "Affaire A" });
+    // A second, separate workspace (as if created for another client).
+    const otherUser = await t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", { email: "other@example.test" });
+      const workspaceId = await ctx.db.insert("workspaces", { name: "Autre", accentColor: "#000000", staleDays: 14, createdAt: 0 });
+      await ctx.db.insert("memberships", { workspaceId, userId, role: "admin", displayName: "Autre" });
+      return userId;
+    });
+    const other = t.withIdentity({ subject: `${otherUser}|s` });
+    expect(await other.query(api.deals.get, { id: dealId })).toBeNull();
+    expect(await other.query(api.deals.list, {})).toEqual([]);
+    await expect(other.mutation(api.deals.update, { id: dealId, title: "piraté" })).rejects.toThrow("Introuvable");
+  });
+  it("signed-out calls are refused", async () => {
+    const t = convexTest(schema, modules);
+    await expect(t.query(api.deals.list, {})).rejects.toThrow("Non connecté");
+  });
+});
+
+describe("deals and the next-action rule", () => {
+  it("a new deal starts at the first open stage, assigned to its creator, with no next action", async () => {
+    const { owner } = await setup();
+    const id = await owner.as.mutation(api.deals.create, { title: "Nouvelle", newTypeName: "Conseil" });
+    const d = await owner.as.query(api.deals.get, { id });
+    expect(d?.deal.nextActionDate).toBeUndefined();
+    expect(d?.assigneeName).toBe("Le propriétaire");
+    const list = await owner.as.query(api.deals.list, {});
+    expect(list[0]).toMatchObject({ stageName: "Idée", stageFlag: "open", typeName: "Conseil" });
+  });
+  it("logging an interaction on an open deal requires the next action and date", async () => {
+    const { owner } = await setup();
+    const id = await owner.as.mutation(api.deals.create, { title: "X" });
+    await expect(owner.as.mutation(api.deals.logInteraction, { dealId: id, date: "2026-11-30", kind: "call", summary: "Appel" })).rejects.toThrow("prochaine action");
+    await owner.as.mutation(api.deals.logInteraction, { dealId: id, date: "2026-11-30", kind: "call", summary: "Appel", nextAction: "Envoyer le MOU", nextActionDate: "2026-12-03" });
+    const d = await owner.as.query(api.deals.get, { id });
+    expect(d?.deal).toMatchObject({ nextAction: "Envoyer le MOU", nextActionDate: "2026-12-03" });
+    expect(d?.interactions).toHaveLength(1);
+  });
+  it("moving to a closed stage while logging clears the next action", async () => {
+    const { owner } = await setup();
+    const id = await owner.as.mutation(api.deals.create, { title: "X" });
+    const won = (await owner.as.query(api.categories.list, {})).find((c) => c.flag === "won")!;
+    await owner.as.mutation(api.deals.logInteraction, { dealId: id, date: "2026-11-30", kind: "meeting", summary: "Signé", stageId: won._id });
+    const d = await owner.as.query(api.deals.get, { id });
+    expect(d?.deal.stageId).toBe(won._id);
+    expect(d?.deal.nextActionDate).toBeUndefined();
+  });
+  it("rejects invalid dates and future interactions", async () => {
+    const { owner } = await setup();
+    const id = await owner.as.mutation(api.deals.create, { title: "X" });
+    await expect(owner.as.mutation(api.deals.setNextAction, { id, nextAction: "a", nextActionDate: "2026-02-30" })).rejects.toThrow("Date invalide");
+    await expect(owner.as.mutation(api.deals.logInteraction, { dealId: id, date: "2999-01-01", kind: "call", summary: "s", nextAction: "a", nextActionDate: "2999-01-02" })).rejects.toThrow("futur");
+  });
+  it("records who created and who last touched a deal", async () => {
+    const { admin, owner } = await setup();
+    const id = await admin.as.mutation(api.deals.create, { title: "X" });
+    await owner.as.mutation(api.deals.update, { id, notes: "vu" });
+    const d = await admin.as.query(api.deals.get, { id });
+    expect([d?.createdByName, d?.updatedByName]).toEqual(["Administrateur", "Le propriétaire"]);
+  });
+});
+
+describe("categories", () => {
+  it("'Créer cette catégorie' reuses an existing entry with the same name, case-insensitively", async () => {
+    const { owner } = await setup();
+    const a = await owner.as.mutation(api.deals.create, { title: "A", newTypeName: "financement" });
+    const d = await owner.as.query(api.deals.get, { id: a });
+    const cats = await owner.as.query(api.categories.list, {});
+    expect(cats.find((c) => c._id === d?.deal.typeId)?.name).toBe("Financement");
+  });
+  it("a category in use cannot be deleted, only archived; the last open stage is protected", async () => {
+    const { admin } = await setup();
+    await admin.as.mutation(api.deals.create, { title: "A" });
+    const cats = await admin.as.query(api.categories.list, {});
+    const idea = cats.find((c) => c.name === "Idée")!;
+    await expect(admin.as.mutation(api.categories.remove, { id: idea._id })).rejects.toThrow("archivez");
+    for (const s of cats.filter((c) => c.flag === "open" && c._id !== idea._id)) await admin.as.mutation(api.categories.update, { id: s._id, archived: true });
+    await expect(admin.as.mutation(api.categories.update, { id: idea._id, archived: true })).rejects.toThrow("au moins une étape ouverte");
+  });
+});
+
+describe("seed import", () => {
+  const file = {
+    version: 1 as const,
+    ownerEmail: OWNER,
+    contacts: [{ key: "c1", name: "Contact Un", organization: "Org", role: "Rôle" }],
+    deals: [
+      { key: "d1", title: "Titre exact , avec faute", type: "Signer un accord", contactKeys: ["c1"], zones: [] },
+      { key: "d2", title: "Recherche site", type: "Trouver un site", contactKeys: [], zones: ["Diamniadio"] },
+    ],
+  };
+  it("imports verbatim, assigns to the owner, and is safe to run twice", async () => {
+    const { admin, owner } = await setup();
+    const first = await admin.as.mutation(api.seed.importSeed, { data: file });
+    expect(first).toMatchObject({ dealsCreated: 2, contactsCreated: 1, links: 1, ownerFound: true });
+    const second = await admin.as.mutation(api.seed.importSeed, { data: file });
+    expect(second).toMatchObject({ dealsCreated: 0, dealsUpdated: 2, contactsCreated: 0, links: 0 });
+    const list = await owner.as.query(api.deals.list, {});
+    expect(list).toHaveLength(2);
+    const d1 = list.find((d) => d.title === "Titre exact , avec faute")!;
+    expect(d1).toMatchObject({ stageName: "Idée", nextActionDate: null, assigneeName: "Le propriétaire", contactNames: ["Contact Un"] });
+    const d2 = await owner.as.query(api.deals.get, { id: list.find((d) => d.title === "Recherche site")!._id as Id<"deals"> });
+    expect(d2?.deal.criteria.zones).toEqual(["Diamniadio"]);
+  });
+  it("a re-run keeps the stage and next action set since", async () => {
+    const { admin, owner } = await setup();
+    await admin.as.mutation(api.seed.importSeed, { data: file });
+    const d = (await owner.as.query(api.deals.list, {}))[0];
+    await owner.as.mutation(api.deals.setNextAction, { id: d._id, nextAction: "Appeler", nextActionDate: "2026-12-02" });
+    await admin.as.mutation(api.seed.importSeed, { data: file });
+    expect((await owner.as.query(api.deals.get, { id: d._id }))?.deal.nextAction).toBe("Appeler");
+  });
+  it("imported before the owner joins: deals go to the admin, then a re-run hands unplanned ones to the owner", async () => {
+    const t = convexTest(schema, modules);
+    const admin = await signUp(t, ADMIN);
+    expect(await admin.as.mutation(api.seed.importSeed, { data: file })).toMatchObject({ ownerFound: false });
+    expect((await admin.as.query(api.deals.list, {})).every((d) => d.assigneeName === "Administrateur")).toBe(true);
+    await admin.as.mutation(api.workspace.invite, { email: OWNER, displayName: "Le propriétaire", role: "member" });
+    await signUp(t, OWNER);
+    const planned = (await admin.as.query(api.deals.list, {}))[0];
+    await admin.as.mutation(api.deals.setNextAction, { id: planned._id, nextAction: "Moi", nextActionDate: "2026-12-02" });
+    await admin.as.mutation(api.seed.importSeed, { data: file });
+    const after = await admin.as.query(api.deals.list, {});
+    expect(after.find((d) => d._id === planned._id)?.assigneeName).toBe("Administrateur");
+    expect(after.filter((d) => d._id !== planned._id).every((d) => d.assigneeName === "Le propriétaire")).toBe(true);
+  });
+  it("only the admin can import", async () => {
+    const { owner } = await setup();
+    await expect(owner.as.mutation(api.seed.importSeed, { data: file })).rejects.toThrow("administrateur");
+  });
+});

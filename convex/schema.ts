@@ -1,0 +1,117 @@
+import { authTables } from "@convex-dev/auth/server";
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+// Every business table carries workspaceId; every function scopes reads and writes to the caller's workspace
+// (convex/lib/access.ts). Properties, photos and digest settings arrive in later phases.
+
+export const categoryList = v.union(v.literal("dealType"), v.literal("dealStage"), v.literal("propertyType"), v.literal("propertyStatus"));
+export const stageFlag = v.union(v.literal("open"), v.literal("won"), v.literal("lost"), v.literal("dormant"));
+export const role = v.union(v.literal("admin"), v.literal("member"));
+export const interactionKind = v.union(v.literal("call"), v.literal("meeting"), v.literal("whatsapp"), v.literal("email"), v.literal("other"));
+
+export default defineSchema({
+  ...authTables,
+
+  workspaces: defineTable({
+    name: v.string(),
+    accentColor: v.string(),
+    staleDays: v.number(),
+    createdAt: v.number(),
+  }),
+
+  memberships: defineTable({
+    workspaceId: v.id("workspaces"),
+    userId: v.id("users"),
+    role,
+    displayName: v.string(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_workspace", ["workspaceId"]),
+
+  invites: defineTable({
+    workspaceId: v.id("workspaces"),
+    email: v.string(), // normalized
+    displayName: v.string(),
+    role,
+    invitedBy: v.id("users"),
+    createdAt: v.number(),
+    acceptedAt: v.optional(v.number()),
+  })
+    .index("by_email", ["email"])
+    .index("by_workspace", ["workspaceId"]),
+
+  categories: defineTable({
+    workspaceId: v.id("workspaces"),
+    list: categoryList,
+    name: v.string(),
+    color: v.string(),
+    order: v.number(),
+    archived: v.boolean(),
+    flag: v.optional(stageFlag), // deal stages only
+    key: v.optional(v.string()), // stable key of a default entry
+  }).index("by_workspace_list", ["workspaceId", "list"]),
+
+  deals: defineTable({
+    workspaceId: v.id("workspaces"),
+    seedKey: v.optional(v.string()),
+    title: v.string(),
+    typeId: v.optional(v.id("categories")),
+    stageId: v.id("categories"),
+    priority: v.union(v.literal("high"), v.literal("normal"), v.literal("low")),
+    estimatedValue: v.optional(v.number()), // FCFA
+    nextAction: v.optional(v.string()),
+    nextActionDate: v.optional(v.string()), // "YYYY-MM-DD", Africa/Dakar
+    assignedTo: v.id("users"),
+    waitingOn: v.union(v.literal("us"), v.literal("them")),
+    notes: v.string(),
+    criteria: v.object({
+      propertyTypeIds: v.array(v.id("categories")),
+      zones: v.array(v.string()),
+      budgetMin: v.optional(v.number()),
+      budgetMax: v.optional(v.number()),
+      minSurface: v.optional(v.number()),
+      minRooms: v.optional(v.number()),
+      minCapacity: v.optional(v.number()),
+    }),
+    lastTouchedAt: v.number(),
+    createdBy: v.id("users"),
+    updatedBy: v.id("users"),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_workspace_seedKey", ["workspaceId", "seedKey"]),
+
+  interactions: defineTable({
+    workspaceId: v.id("workspaces"),
+    dealId: v.id("deals"),
+    date: v.string(), // "YYYY-MM-DD"
+    kind: interactionKind,
+    summary: v.string(),
+    authorId: v.id("users"),
+    createdAt: v.number(),
+  }).index("by_deal", ["dealId"]),
+
+  contacts: defineTable({
+    workspaceId: v.id("workspaces"),
+    seedKey: v.optional(v.string()),
+    name: v.string(),
+    organization: v.string(),
+    role: v.string(),
+    phone: v.string(),
+    email: v.string(),
+    notes: v.string(),
+    createdBy: v.id("users"),
+    updatedBy: v.id("users"),
+    updatedAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_workspace_seedKey", ["workspaceId", "seedKey"]),
+
+  dealContacts: defineTable({
+    workspaceId: v.id("workspaces"),
+    dealId: v.id("deals"),
+    contactId: v.id("contacts"),
+  })
+    .index("by_deal", ["dealId"])
+    .index("by_contact", ["contactId"]),
+});
