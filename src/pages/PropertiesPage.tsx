@@ -3,6 +3,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import { AmountInput } from "../components/AmountInput";
 import { AuthedImage } from "../components/AuthedImage";
 import { Icon } from "../components/icons";
 import { CategorySelect } from "../components/CategorySelect";
@@ -62,7 +63,7 @@ export function PropertiesPage() {
       <div id="pf-filters" className={`mt-3 grid-cols-2 gap-3 md:grid md:grid-cols-4 ${showFilters ? "grid" : "hidden"}`}>
         <Field label="Type" htmlFor="pf-type"><select id="pf-type" className="input" value={type} onChange={(e) => setType(e.target.value)}><option value="">Tous</option>{types.map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}</select></Field>
         <Field label="Statut" htmlFor="pf-status"><select id="pf-status" className="input" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Tous</option>{statuses.map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}</select></Field>
-        <Field label="Prix max (FCFA)" htmlFor="pf-price"><input id="pf-price" className="input" inputMode="numeric" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} /></Field>
+        <Field label="Prix max (FCFA)" htmlFor="pf-price"><AmountInput id="pf-price" value={maxPrice} onChange={setMaxPrice} /></Field>
         <Field label="Capacité min (pers.)" htmlFor="pf-cap"><input id="pf-cap" className="input" inputMode="numeric" value={minCap} onChange={(e) => setMinCap(e.target.value)} /></Field>
       </div>
       <p className="mt-3 text-sm text-muted" aria-live="polite">{filtered.length} bien{filtered.length > 1 ? "s" : ""}{filtered.length !== props.length ? ` sur ${props.length}` : ""}</p>
@@ -136,7 +137,7 @@ function QuickAddProperty({ open, onClose }: { open: boolean; onClose: () => voi
           <Field label="Quartier ou zone" htmlFor="qa-area"><input id="qa-area" className="input" value={area} onChange={(e) => setArea(e.target.value)} /></Field>
         </div>
         <ContactPicker id="qa-owner" label="Propriétaire" value={owner} onChange={setOwner} />
-        <Field label="Prix demandé (FCFA)" htmlFor="qa-price"><input id="qa-price" className="input" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
+        <Field label="Prix demandé (FCFA)" htmlFor="qa-price"><AmountInput id="qa-price" value={price} onChange={setPrice} /></Field>
         {askCapacity && (
           <div className="grid grid-cols-2 gap-3">
             <Field label="Pièces" htmlFor="qa-rooms"><input id="qa-rooms" className="input" inputMode="numeric" value={rooms} onChange={(e) => setRooms(e.target.value)} /></Field>

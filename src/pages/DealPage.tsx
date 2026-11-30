@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
+import { AmountInput, groupDigits } from "../components/AmountInput";
 import { CategorySelect } from "../components/CategorySelect";
 import { DealPropertiesCard } from "../components/DealPropertiesCard";
 import { DocumentsCard } from "../components/DocumentsCard";
@@ -147,7 +148,7 @@ function NextActionCard({ deal, members, stageOpen, onLog, assigneeName }: { dea
 function DetailsCard({ deal, cats, members }: { deal: Doc<"deals">; cats: Doc<"categories">[]; members: Members }) {
   const update = useMutation(api.deals.update);
   const [error, setError] = useState<string | null>(null);
-  const fmt = (n: number | undefined) => (n === undefined ? "" : n.toLocaleString("fr-FR").replace(/\u202f/g, " "));
+  const fmt = (n: number | undefined) => (n === undefined ? "" : groupDigits(String(n)));
   const [value, setValue] = useState(fmt(deal.estimatedValue));
   const [zones, setZones] = useState(deal.criteria.zones.join(", "));
   useEffect(() => { setValue(fmt(deal.estimatedValue)); setZones(deal.criteria.zones.join(", ")); }, [deal.estimatedValue, deal.criteria.zones]);
@@ -175,7 +176,7 @@ function DetailsCard({ deal, cats, members }: { deal: Doc<"deals">; cats: Doc<"c
         <select id="d-who" className="input" value={deal.assignedTo} onChange={(e) => run({ id: deal._id, assignedTo: e.target.value as Id<"users"> })}>{members.map((m) => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}</select>
       </Field>
       <Field label="Valeur estimée (FCFA)" htmlFor="d-value">
-        <input id="d-value" className="input" inputMode="numeric" value={value} onChange={(e) => { const d = e.target.value.replace(/\D/g, ""); setValue(d ? fmt(Number(d)) : ""); }}
+        <AmountInput id="d-value" value={value} onChange={setValue}
           onBlur={() => { const d = value.replace(/\D/g, ""); const n = d ? Number(d) : null; if (n !== (deal.estimatedValue ?? null)) void run({ id: deal._id, estimatedValue: n }); }} />
       </Field>
       <Field label="Zones recherchées" htmlFor="d-zones" hint="Séparées par des virgules. Servira à proposer des biens (phase suivante).">

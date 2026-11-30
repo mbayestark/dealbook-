@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
+import { AmountInput, groupDigits } from "../components/AmountInput";
 import { AuthedImage } from "../components/AuthedImage";
 import { CategorySelect } from "../components/CategorySelect";
 import { ContactPicker, contactArgs, type PickedContact } from "../components/ContactPicker";
@@ -44,7 +45,7 @@ function PropertyForm({ property: p, cats, owner, referrer }: { property: Doc<"p
   const update = useMutation(api.properties.update);
   const init = () => ({
     title: p.title, region: p.region, city: p.city, area: p.area, address: p.address, notes: p.notes,
-    askingPrice: p.askingPrice?.toString() ?? "", surface: p.surface?.toString() ?? "", rooms: p.rooms?.toString() ?? "", capacity: p.capacity?.toString() ?? "",
+    askingPrice: p.askingPrice !== undefined ? groupDigits(String(p.askingPrice)) : "", surface: p.surface !== undefined ? groupDigits(String(p.surface)) : "", rooms: p.rooms?.toString() ?? "", capacity: p.capacity?.toString() ?? "",
   });
   const [f, setF] = useState(init);
   const [own, setOwn] = useState<PickedContact>(owner ? { id: owner._id, name: owner.name } : null);
@@ -82,8 +83,8 @@ function PropertyForm({ property: p, cats, owner, referrer }: { property: Doc<"p
           <Field label="Ville" htmlFor="p-city"><input id="p-city" className="input" value={f.city} onChange={set("city")} /></Field>
           <Field label="Quartier ou zone" htmlFor="p-area"><input id="p-area" className="input" value={f.area} onChange={set("area")} /></Field>
           <Field label="Adresse" htmlFor="p-address"><input id="p-address" className="input" value={f.address} onChange={set("address")} /></Field>
-          <Field label="Prix demandé (FCFA)" htmlFor="p-price" hint={parseAmount(f.askingPrice) !== null ? formatFCFA(parseAmount(f.askingPrice)!) : undefined}><input id="p-price" className="input" inputMode="numeric" value={f.askingPrice} onChange={set("askingPrice")} /></Field>
-          <Field label="Surface (m²)" htmlFor="p-surface"><input id="p-surface" className="input" inputMode="numeric" value={f.surface} onChange={set("surface")} /></Field>
+          <Field label="Prix demandé (FCFA)" htmlFor="p-price"><AmountInput id="p-price" value={f.askingPrice} onChange={(v) => { setF({ ...f, askingPrice: v }); setMsg(null); }} /></Field>
+          <Field label="Surface (m²)" htmlFor="p-surface"><AmountInput id="p-surface" value={f.surface} onChange={(v) => { setF({ ...f, surface: v }); setMsg(null); }} /></Field>
           <Field label="Pièces" htmlFor="p-rooms"><input id="p-rooms" className="input" inputMode="numeric" value={f.rooms} onChange={set("rooms")} /></Field>
           <Field label="Capacité (personnes)" htmlFor="p-cap"><input id="p-cap" className="input" inputMode="numeric" value={f.capacity} onChange={set("capacity")} /></Field>
         </div>
