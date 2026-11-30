@@ -76,7 +76,8 @@ export const remove = mutation({
     const m = await requireAdmin(ctx);
     const cat = await getOwned(ctx, m, "categories", id);
     const deals = await ctx.db.query("deals").withIndex("by_workspace", (q) => q.eq("workspaceId", m.workspaceId)).collect();
-    const used = deals.some((d) => d.typeId === id || d.stageId === id || d.criteria.propertyTypeIds.includes(id));
+    const props = await ctx.db.query("properties").withIndex("by_workspace", (q) => q.eq("workspaceId", m.workspaceId)).collect();
+    const used = deals.some((d) => d.typeId === id || d.stageId === id || d.criteria.propertyTypeIds.includes(id)) || props.some((p) => p.typeId === id || p.statusId === id);
     if (used) throw new ConvexError("Catégorie utilisée : archivez-la plutôt");
     if (cat.list === "dealStage" && cat.flag === "open") {
       const others = await ctx.db.query("categories").withIndex("by_workspace_list", (q) => q.eq("workspaceId", m.workspaceId).eq("list", "dealStage")).collect();

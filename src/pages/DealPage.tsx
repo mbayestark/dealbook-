@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { CategorySelect } from "../components/CategorySelect";
+import { DealPropertiesCard } from "../components/DealPropertiesCard";
 import { DocumentsCard } from "../components/DocumentsCard";
 import { KIND_LABEL, LogInteractionDialog } from "../components/DealDialogs";
 import { ErrorText, Field, Pill } from "../components/ui";
@@ -59,7 +60,8 @@ export function DealPage() {
         </div>
         <div className="space-y-6">
           <DetailsCard deal={deal} cats={cats} members={members} />
-          <DocumentsCard dealId={deal._id} />
+          <DocumentsCard target={{ kind: "deal", id: deal._id }} />
+          <DealPropertiesCard dealId={deal._id} />
           <ContactsCard dealId={deal._id} contacts={data.contacts} />
         </div>
       </div>
@@ -202,7 +204,7 @@ function ContactsCard({ dealId, contacts }: { dealId: Id<"deals">; contacts: (Do
         <ul className="mt-2 divide-y divide-line">
           {contacts.map((c) => (
             <li key={c._id} className="flex items-start justify-between gap-2 py-2">
-              <div><p className="font-semibold">{c.name}</p><p className="text-sm text-muted">{[c.role, c.organization].filter(Boolean).join(" · ")}{c.phone && <> · <a className="link" href={`tel:${c.phone}`}>{c.phone}</a></>}</p></div>
+              <div><Link to={`/contacts/${c._id}`} className="font-semibold hover:underline">{c.name}</Link><p className="text-sm text-muted">{[c.role, c.organization].filter(Boolean).join(" · ")}{c.phone && <> · <a className="link" href={`tel:${c.phone}`}>{c.phone}</a></>}</p></div>
               <button className="btn btn-sm" onClick={() => run(() => unlink({ linkId: c.linkId }))} aria-label={`Retirer ${c.name}`}>Retirer</button>
             </li>
           ))}

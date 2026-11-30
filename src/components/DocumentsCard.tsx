@@ -26,10 +26,12 @@ export function useOpenDocument() {
   };
 }
 
-export function DocumentsCard({ dealId }: { dealId: Id<"deals"> }) {
-  const docs = useQuery(api.documents.listForDeal, { dealId });
+type Target = { kind: "deal"; id: Id<"deals"> } | { kind: "property"; id: Id<"properties"> };
+
+export function DocumentsCard({ target }: { target: Target }) {
+  const docs = useQuery(api.documents.list, { target });
   const generateUploadUrl = useMutation(api.documents.generateUploadUrl);
-  const attach = useMutation(api.documents.attachToDeal);
+  const attach = useMutation(api.documents.attach);
   const remove = useMutation(api.documents.remove);
   const open = useOpenDocument();
   const input = useRef<HTMLInputElement>(null);
@@ -49,7 +51,7 @@ export function DocumentsCard({ dealId }: { dealId: Id<"deals"> }) {
         const res = await fetch(url, { method: "POST", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
         if (!res.ok) throw new Error("upload");
         const { storageId } = (await res.json()) as { storageId: Id<"_storage"> };
-        const r = await attach({ dealId, storageId, name: file.name });
+        const r = await attach({ target, storageId, name: file.name });
         if (!r.ok) problems.push(`${file.name} : ${r.error}`);
       } catch (e) {
         problems.push(`${file.name} : ${e instanceof Error && e.message === "upload" ? "l’envoi a échoué, vérifiez la connexion" : errorMessage(e)}`);

@@ -3,8 +3,11 @@ import { Authenticated, AuthLoading, Unauthenticated, useQuery } from "convex/re
 import { useEffect } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { api } from "../convex/_generated/api";
+import { ContactPage, ContactsPage } from "./pages/ContactsPage";
 import { DealPage } from "./pages/DealPage";
 import { PipelinePage } from "./pages/PipelinePage";
+import { PropertiesPage } from "./pages/PropertiesPage";
+import { PropertyPage } from "./pages/PropertyPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SignInPage } from "./pages/SignInPage";
 import { TodayPage } from "./pages/TodayPage";
@@ -37,7 +40,7 @@ function Workspace() {
       </main>
     );
   }
-  const nav = [["/", "Aujourd’hui"], ["/pipeline", "Pipeline"], ["/parametres", "Paramètres"]] as const;
+  const nav = [["/", "Aujourd’hui"], ["/pipeline", "Pipeline"], ["/biens", "Biens"], ["/contacts", "Contacts"], ["/parametres", "Paramètres"]] as const;
   return (
     <>
       <a href="#main" className="absolute -top-16 left-2 z-50 rounded-lg bg-white px-3 py-2 focus:top-2">Aller au contenu</a>
@@ -62,6 +65,10 @@ function Workspace() {
           <Route path="/" element={<TodayPage />} />
           <Route path="/pipeline" element={<PipelinePage />} />
           <Route path="/affaires/:id" element={<DealPage />} />
+          <Route path="/biens" element={<PropertiesPage />} />
+          <Route path="/biens/:id" element={<PropertyPage />} />
+          <Route path="/contacts" element={<ContactsPage />} />
+          <Route path="/contacts/:id" element={<ContactPage />} />
           <Route path="/parametres" element={<SettingsPage />} />
           <Route path="/invitation" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />

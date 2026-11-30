@@ -113,18 +113,67 @@ export default defineSchema({
     .index("by_workspace", ["workspaceId"])
     .index("by_workspace_seedKey", ["workspaceId", "seedKey"]),
 
+  properties: defineTable({
+    workspaceId: v.id("workspaces"),
+    typeId: v.id("categories"),
+    statusId: v.id("categories"),
+    title: v.string(), // short label, e.g. "Terrain 2 ha à Diamniadio"
+    region: v.string(),
+    city: v.string(),
+    area: v.string(), // quartier / zone, matched against deal zones (phase 5)
+    address: v.string(),
+    ownerContactId: v.optional(v.id("contacts")),
+    referredByContactId: v.optional(v.id("contacts")),
+    askingPrice: v.optional(v.number()), // FCFA
+    surface: v.optional(v.number()), // m²
+    rooms: v.optional(v.number()),
+    capacity: v.optional(v.number()), // people
+    notes: v.string(),
+    createdBy: v.id("users"),
+    updatedBy: v.id("users"),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_owner", ["ownerContactId"])
+    .index("by_referrer", ["referredByContactId"]),
+
+  photos: defineTable({
+    workspaceId: v.id("workspaces"),
+    propertyId: v.id("properties"),
+    storageId: v.id("_storage"),
+    caption: v.string(),
+    order: v.number(),
+    uploadedBy: v.id("users"),
+    uploadedAt: v.number(),
+  }).index("by_property", ["propertyId"]),
+
+  dealProperties: defineTable({
+    workspaceId: v.id("workspaces"),
+    dealId: v.id("deals"),
+    propertyId: v.id("properties"),
+    state: v.union(v.literal("suggested"), v.literal("shortlisted"), v.literal("rejected")),
+    updatedBy: v.id("users"),
+    updatedAt: v.number(),
+  })
+    .index("by_deal", ["dealId"])
+    .index("by_property", ["propertyId"]),
+
   // Files uploaded into the app (contracts, land titles, scans), stored in Convex file storage.
   // Downloads go through an authenticated HTTP route (convex/http.ts): no permanent public links.
   documents: defineTable({
     workspaceId: v.id("workspaces"),
-    dealId: v.optional(v.id("deals")), // properties get the same field in phase 3
+    dealId: v.optional(v.id("deals")),
+    propertyId: v.optional(v.id("properties")),
     storageId: v.id("_storage"),
     name: v.string(),
     contentType: v.string(),
     size: v.number(),
     uploadedBy: v.id("users"),
     uploadedAt: v.number(),
-  }).index("by_deal", ["dealId"]),
+  })
+    .index("by_deal", ["dealId"])
+    .index("by_property", ["propertyId"]),
 
   dealContacts: defineTable({
     workspaceId: v.id("workspaces"),
@@ -132,5 +181,6 @@ export default defineSchema({
     contactId: v.id("contacts"),
   })
     .index("by_deal", ["dealId"])
-    .index("by_contact", ["contactId"]),
+    .index("by_contact", ["contactId"])
+    .index("by_workspace", ["workspaceId"]),
 });

@@ -21,7 +21,7 @@ export async function requireAdmin(ctx: QueryCtx | MutationCtx): Promise<Member>
 }
 
 /** Loads a document and checks it belongs to the caller's workspace. Same error whether missing or foreign. */
-export async function getOwned<T extends "deals" | "contacts" | "categories" | "interactions" | "invites" | "dealContacts">(
+export async function getOwned<T extends "deals" | "contacts" | "categories" | "interactions" | "invites" | "dealContacts" | "properties" | "dealProperties">(
   ctx: QueryCtx | MutationCtx,
   member: Member,
   _table: T,

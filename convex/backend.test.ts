@@ -274,8 +274,8 @@ describe("documents", () => {
     const { t, admin, owner } = await setup();
     const dealId = await admin.as.mutation(api.deals.create, { title: "MOU" });
     const storageId = await store(t, 2048, "application/pdf");
-    await owner.as.mutation(api.documents.attachToDeal, { dealId, storageId, name: "MOU signé.pdf" });
-    const docs = await admin.as.query(api.documents.listForDeal, { dealId });
+    await owner.as.mutation(api.documents.attach, { target: { kind: "deal", id: dealId }, storageId, name: "MOU signé.pdf" });
+    const docs = await admin.as.query(api.documents.list, { target: { kind: "deal", id: dealId } });
     expect(docs).toMatchObject([{ name: "MOU signé.pdf", contentType: "application/pdf", size: 2048, uploadedByName: "Le propriétaire" }]);
 
     const ok = await admin.as.fetch(`/document?id=${docs[0]._id}`, { method: "GET" });
@@ -292,11 +292,11 @@ describe("documents", () => {
     const { t, admin } = await setup();
     const dealId = await admin.as.mutation(api.deals.create, { title: "X" });
     const exe = await store(t, 10, "application/x-msdownload");
-    expect(await admin.as.mutation(api.documents.attachToDeal, { dealId, storageId: exe, name: "setup.exe" })).toEqual({ ok: false, error: expect.stringContaining("Type de fichier non accepté") });
+    expect(await admin.as.mutation(api.documents.attach, { target: { kind: "deal", id: dealId }, storageId: exe, name: "setup.exe" })).toEqual({ ok: false, error: expect.stringContaining("Type de fichier non accepté") });
     expect(await t.run((ctx) => ctx.db.system.get(exe))).toBeNull();
     const big = await store(t, 25 * 1024 * 1024 + 1, "application/pdf");
-    expect(await admin.as.mutation(api.documents.attachToDeal, { dealId, storageId: big, name: "gros.pdf" })).toEqual({ ok: false, error: expect.stringContaining("trop lourd") });
-    expect(await admin.as.query(api.documents.listForDeal, { dealId })).toEqual([]);
+    expect(await admin.as.mutation(api.documents.attach, { target: { kind: "deal", id: dealId }, storageId: big, name: "gros.pdf" })).toEqual({ ok: false, error: expect.stringContaining("trop lourd") });
+    expect(await admin.as.query(api.documents.list, { target: { kind: "deal", id: dealId } })).toEqual([]);
     expect(await t.run((ctx) => ctx.db.system.get(big))).toBeNull();
   });
 
@@ -304,16 +304,16 @@ describe("documents", () => {
     const { t, admin } = await setup();
     const dealId = await admin.as.mutation(api.deals.create, { title: "X" });
     const heic = await store(t, 100, "");
-    await admin.as.mutation(api.documents.attachToDeal, { dealId, storageId: heic, name: "IMG_0001.HEIC" });
-    expect((await admin.as.query(api.documents.listForDeal, { dealId }))[0].contentType).toBe("image/heic");
+    await admin.as.mutation(api.documents.attach, { target: { kind: "deal", id: dealId }, storageId: heic, name: "IMG_0001.HEIC" });
+    expect((await admin.as.query(api.documents.list, { target: { kind: "deal", id: dealId } }))[0].contentType).toBe("image/heic");
   });
 
   it("another workspace sees nothing and cannot download; delete removes the stored file", async () => {
     const { t, admin } = await setup();
     const dealId = await admin.as.mutation(api.deals.create, { title: "X" });
     const storageId = await store(t, 10, "application/pdf");
-    await admin.as.mutation(api.documents.attachToDeal, { dealId, storageId, name: "a.pdf" });
-    const [doc] = await admin.as.query(api.documents.listForDeal, { dealId });
+    await admin.as.mutation(api.documents.attach, { target: { kind: "deal", id: dealId }, storageId, name: "a.pdf" });
+    const [doc] = await admin.as.query(api.documents.list, { target: { kind: "deal", id: dealId } });
     const otherId = await t.run(async (ctx) => {
       const userId = await ctx.db.insert("users", { email: "other@example.test" });
       const workspaceId = await ctx.db.insert("workspaces", { name: "Autre", accentColor: "#000000", staleDays: 14, createdAt: 0 });
@@ -321,11 +321,84 @@ describe("documents", () => {
       return userId;
     });
     const other = t.withIdentity({ subject: `${otherId}|s` });
-    expect(await other.query(api.documents.listForDeal, { dealId })).toEqual([]);
+    expect(await other.query(api.documents.list, { target: { kind: "deal", id: dealId } })).toEqual([]);
     expect((await other.fetch(`/document?id=${doc._id}`, { method: "GET" })).status).toBe(404);
     await expect(other.mutation(api.documents.remove, { id: doc._id })).rejects.toThrow("Introuvable");
     await admin.as.mutation(api.documents.remove, { id: doc._id });
     expect(await t.run((ctx) => ctx.db.system.get(storageId))).toBeNull();
-    expect(await admin.as.query(api.documents.listForDeal, { dealId })).toEqual([]);
+    expect(await admin.as.query(api.documents.list, { target: { kind: "deal", id: dealId } })).toEqual([]);
+  });
+});
+
+describe("properties, photos, contacts (phase 3)", () => {
+  const cat = async (as: { query: Function }, list: string, name: string) =>
+    ((await as.query(api.categories.list, {})) as { _id: string; list: string; name: string }[]).find((c) => c.list === list && c.name === name)!._id as Id<"categories">;
+
+  it("quick entry: type, place, owner (created on the spot) and price; default status Disponible", async () => {
+    const { owner } = await setup();
+    const id = await owner.as.mutation(api.properties.create, { typeId: await cat(owner.as, "propertyType", "Immeuble"), city: "Dakar", area: "Mermoz", newOwner: { name: "M. Propriétaire", phone: "77 000 11 22" }, askingPrice: 150000000, rooms: 10, capacity: 20 });
+    const p = await owner.as.query(api.properties.get, { id });
+    expect(p?.owner).toMatchObject({ name: "M. Propriétaire", phone: "77 000 11 22" });
+    const list = await owner.as.query(api.properties.list, {});
+    expect(list[0]).toMatchObject({ typeName: "Immeuble", statusName: "Disponible", ownerName: "M. Propriétaire", askingPrice: 150000000, capacity: 20 });
+    const c = await owner.as.query(api.contacts.list, {});
+    expect(c.find((x) => x.name === "M. Propriétaire")).toMatchObject({ ownedCount: 1, referredCount: 0 });
+  });
+  it("rejects negative numbers and a status from the wrong list", async () => {
+    const { owner } = await setup();
+    const typeId = await cat(owner.as, "propertyType", "Terrain");
+    await expect(owner.as.mutation(api.properties.create, { typeId, askingPrice: -1 })).rejects.toThrow("Prix invalide");
+    await expect(owner.as.mutation(api.properties.create, { typeId, statusId: typeId })).rejects.toThrow("Catégorie incorrecte");
+  });
+  it("photos: JPEG accepted and ordered, other formats refused and deleted, served to members only", async () => {
+    const { t, owner } = await setup();
+    const id = await owner.as.mutation(api.properties.create, { typeId: await cat(owner.as, "propertyType", "Villa") });
+    const jpg = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(500)], { type: "image/jpeg" })));
+    const jpg2 = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(400)], { type: "image/jpeg" })));
+    const gif = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(50)], { type: "image/gif" })));
+    expect(await owner.as.mutation(api.properties.addPhoto, { propertyId: id, storageId: jpg, caption: "Façade" })).toEqual({ ok: true });
+    await owner.as.mutation(api.properties.addPhoto, { propertyId: id, storageId: jpg2 });
+    expect((await owner.as.mutation(api.properties.addPhoto, { propertyId: id, storageId: gif })).ok).toBe(false);
+    expect(await t.run((ctx) => ctx.db.system.get(gif))).toBeNull();
+    let p = await owner.as.query(api.properties.get, { id });
+    expect(p?.photos.map((x) => x.caption)).toEqual(["Façade", ""]);
+    await owner.as.mutation(api.properties.updatePhoto, { id: p!.photos[1]._id, move: "first" });
+    p = await owner.as.query(api.properties.get, { id });
+    expect(p?.photos.map((x) => x.caption)).toEqual(["", "Façade"]);
+    expect((await owner.as.fetch(`/document?id=${p!.photos[0]._id}`, { method: "GET" })).status).toBe(200);
+    expect((await t.fetch(`/document?id=${p!.photos[0]._id}`, { method: "GET" })).status).toBe(404);
+  });
+  it("documents attach to properties too", async () => {
+    const { t, owner } = await setup();
+    const id = await owner.as.mutation(api.properties.create, { typeId: await cat(owner.as, "propertyType", "Terrain") });
+    const pdf = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(10)], { type: "application/pdf" })));
+    await owner.as.mutation(api.documents.attach, { target: { kind: "property", id }, storageId: pdf, name: "titre foncier.pdf" });
+    expect((await owner.as.query(api.documents.list, { target: { kind: "property", id } }))[0].name).toBe("titre foncier.pdf");
+  });
+  it("links a property to a deal with a state, visible from both sides, and keeps one link per pair", async () => {
+    const { owner } = await setup();
+    const dealId = await owner.as.mutation(api.deals.create, { title: "Site pour CAETANO" });
+    const propertyId = await owner.as.mutation(api.properties.create, { typeId: await cat(owner.as, "propertyType", "Terrain"), title: "Terrain 2 ha", city: "Diamniadio" });
+    await owner.as.mutation(api.properties.linkToDeal, { dealId, propertyId, state: "shortlisted" });
+    await owner.as.mutation(api.properties.linkToDeal, { dealId, propertyId, state: "rejected" });
+    const fromDeal = await owner.as.query(api.properties.forDeal, { dealId });
+    expect(fromDeal).toMatchObject([{ title: "Terrain 2 ha", state: "rejected", city: "Diamniadio" }]);
+    expect((await owner.as.query(api.properties.get, { id: propertyId }))?.deals).toMatchObject([{ title: "Site pour CAETANO", state: "rejected" }]);
+  });
+  it("a property type in use cannot be deleted", async () => {
+    const { admin } = await setup();
+    const typeId = await cat(admin.as, "propertyType", "Usine");
+    await admin.as.mutation(api.properties.create, { typeId });
+    await expect(admin.as.mutation(api.categories.remove, { id: typeId })).rejects.toThrow("archivez");
+  });
+  it("a contact page lists their deals, owned and referred properties", async () => {
+    const { owner } = await setup();
+    const cId = await owner.as.mutation(api.contacts.create, { name: "Apporteur", organization: "", role: "", phone: "", email: "", notes: "" });
+    const dealId = await owner.as.mutation(api.deals.create, { title: "D" });
+    await owner.as.mutation(api.deals.linkContact, { dealId, contactId: cId });
+    await owner.as.mutation(api.properties.create, { typeId: await cat(owner.as, "propertyType", "Hôtel"), title: "Hôtel", referredByContactId: cId });
+    const page = await owner.as.query(api.contacts.get, { id: cId });
+    expect(page).toMatchObject({ deals: [{ title: "D" }], owned: [], referred: [{ title: "Hôtel" }] });
+    await expect(owner.as.mutation(api.contacts.update, { id: cId, name: "A", organization: "", role: "", phone: "", email: "pas-un-email", notes: "" })).rejects.toThrow("e-mail invalide");
   });
 });
