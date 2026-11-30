@@ -113,6 +113,19 @@ export default defineSchema({
     .index("by_workspace", ["workspaceId"])
     .index("by_workspace_seedKey", ["workspaceId", "seedKey"]),
 
+  // Files uploaded into the app (contracts, land titles, scans), stored in Convex file storage.
+  // Downloads go through an authenticated HTTP route (convex/http.ts): no permanent public links.
+  documents: defineTable({
+    workspaceId: v.id("workspaces"),
+    dealId: v.optional(v.id("deals")), // properties get the same field in phase 3
+    storageId: v.id("_storage"),
+    name: v.string(),
+    contentType: v.string(),
+    size: v.number(),
+    uploadedBy: v.id("users"),
+    uploadedAt: v.number(),
+  }).index("by_deal", ["dealId"]),
+
   dealContacts: defineTable({
     workspaceId: v.id("workspaces"),
     dealId: v.id("deals"),

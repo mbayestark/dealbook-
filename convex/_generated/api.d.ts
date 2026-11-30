@@ -6,6 +6,7 @@ import type * as categories from "../categories.js";
 import type * as contacts from "../contacts.js";
 import type * as deals from "../deals.js";
 import type * as defaults from "../defaults.js";
+import type * as documents from "../documents.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
 import type * as lib_access from "../lib/access.js";
@@ -22,6 +23,7 @@ declare const fullApi: ApiFromModules<{
   "contacts": typeof contacts;
   "deals": typeof deals;
   "defaults": typeof defaults;
+  "documents": typeof documents;
   "http": typeof http;
   "invites": typeof invites;
   "lib/access": typeof lib_access;

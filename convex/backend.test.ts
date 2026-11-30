@@ -265,3 +265,67 @@ describe("seed import", () => {
     await expect(owner.as.mutation(api.seed.importSeed, { data: file })).rejects.toThrow("administrateur");
   });
 });
+
+describe("documents", () => {
+  const store = (t: ReturnType<typeof convexTest>, bytes: number, type: string) =>
+    t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(bytes)], { type })));
+
+  it("attaches a PDF to a deal, lists it with its uploader, and serves it only to members", async () => {
+    const { t, admin, owner } = await setup();
+    const dealId = await admin.as.mutation(api.deals.create, { title: "MOU" });
+    const storageId = await store(t, 2048, "application/pdf");
+    await owner.as.mutation(api.documents.attachToDeal, { dealId, storageId, name: "MOU signé.pdf" });
+    const docs = await admin.as.query(api.documents.listForDeal, { dealId });
+    expect(docs).toMatchObject([{ name: "MOU signé.pdf", contentType: "application/pdf", size: 2048, uploadedByName: "Le propriétaire" }]);
+
+    const ok = await admin.as.fetch(`/document?id=${docs[0]._id}`, { method: "GET" });
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("Content-Type")).toBe("application/pdf");
+    expect(ok.headers.get("Content-Disposition")).toContain("MOU%20sign%C3%A9.pdf");
+    expect((await ok.arrayBuffer()).byteLength).toBe(2048);
+
+    expect((await t.fetch(`/document?id=${docs[0]._id}`, { method: "GET" })).status).toBe(404); // signed out
+    expect((await admin.as.fetch(`/document?id=not-an-id`, { method: "GET" })).status).toBe(404);
+  });
+
+  it("refuses wrong types and oversized files, and deletes the refused upload", async () => {
+    const { t, admin } = await setup();
+    const dealId = await admin.as.mutation(api.deals.create, { title: "X" });
+    const exe = await store(t, 10, "application/x-msdownload");
+    expect(await admin.as.mutation(api.documents.attachToDeal, { dealId, storageId: exe, name: "setup.exe" })).toEqual({ ok: false, error: expect.stringContaining("Type de fichier non accepté") });
+    expect(await t.run((ctx) => ctx.db.system.get(exe))).toBeNull();
+    const big = await store(t, 25 * 1024 * 1024 + 1, "application/pdf");
+    expect(await admin.as.mutation(api.documents.attachToDeal, { dealId, storageId: big, name: "gros.pdf" })).toEqual({ ok: false, error: expect.stringContaining("trop lourd") });
+    expect(await admin.as.query(api.documents.listForDeal, { dealId })).toEqual([]);
+    expect(await t.run((ctx) => ctx.db.system.get(big))).toBeNull();
+  });
+
+  it("accepts a HEIC photo whose browser type is empty, by extension", async () => {
+    const { t, admin } = await setup();
+    const dealId = await admin.as.mutation(api.deals.create, { title: "X" });
+    const heic = await store(t, 100, "");
+    await admin.as.mutation(api.documents.attachToDeal, { dealId, storageId: heic, name: "IMG_0001.HEIC" });
+    expect((await admin.as.query(api.documents.listForDeal, { dealId }))[0].contentType).toBe("image/heic");
+  });
+
+  it("another workspace sees nothing and cannot download; delete removes the stored file", async () => {
+    const { t, admin } = await setup();
+    const dealId = await admin.as.mutation(api.deals.create, { title: "X" });
+    const storageId = await store(t, 10, "application/pdf");
+    await admin.as.mutation(api.documents.attachToDeal, { dealId, storageId, name: "a.pdf" });
+    const [doc] = await admin.as.query(api.documents.listForDeal, { dealId });
+    const otherId = await t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", { email: "other@example.test" });
+      const workspaceId = await ctx.db.insert("workspaces", { name: "Autre", accentColor: "#000000", staleDays: 14, createdAt: 0 });
+      await ctx.db.insert("memberships", { workspaceId, userId, role: "admin", displayName: "Autre" });
+      return userId;
+    });
+    const other = t.withIdentity({ subject: `${otherId}|s` });
+    expect(await other.query(api.documents.listForDeal, { dealId })).toEqual([]);
+    expect((await other.fetch(`/document?id=${doc._id}`, { method: "GET" })).status).toBe(404);
+    await expect(other.mutation(api.documents.remove, { id: doc._id })).rejects.toThrow("Introuvable");
+    await admin.as.mutation(api.documents.remove, { id: doc._id });
+    expect(await t.run((ctx) => ctx.db.system.get(storageId))).toBeNull();
+    expect(await admin.as.query(api.documents.listForDeal, { dealId })).toEqual([]);
+  });
+});

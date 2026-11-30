@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { CategorySelect } from "../components/CategorySelect";
+import { DocumentsCard } from "../components/DocumentsCard";
 import { KIND_LABEL, LogInteractionDialog } from "../components/DealDialogs";
 import { ErrorText, Field, Pill } from "../components/ui";
 import { formatAgo, formatDay, formatFCFA } from "../../shared/format";
@@ -58,6 +59,7 @@ export function DealPage() {
         </div>
         <div className="space-y-6">
           <DetailsCard deal={deal} cats={cats} members={members} />
+          <DocumentsCard dealId={deal._id} />
           <ContactsCard dealId={deal._id} contacts={data.contacts} />
         </div>
       </div>
