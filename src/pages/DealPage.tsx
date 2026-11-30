@@ -1,3 +1,4 @@
+import { DetailSkeleton } from "../components/Loading";
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -23,7 +24,7 @@ export function DealPage() {
   const members = useQuery(api.workspace.members);
   const me = useQuery(api.workspace.me);
   const [logOpen, setLogOpen] = useState(false);
-  if (data === undefined || !cats || !members || !me) return <p className="text-muted">Chargement…</p>;
+  if (data === undefined || !cats || !members || !me) return <DetailSkeleton />;
   if (data === null) return <p>Affaire introuvable. <Link to="/" className="link">Retour</Link></p>;
   const { deal } = data;
   const stage = cats.find((c) => c._id === deal.stageId);

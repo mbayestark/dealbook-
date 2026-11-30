@@ -1,3 +1,4 @@
+import { DetailSkeleton, ListSkeleton } from "../components/Loading";
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -12,7 +13,7 @@ export function ContactsPage() {
   const contacts = useQuery(api.contacts.list);
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
-  if (!contacts) return <p className="text-muted">Chargement…</p>;
+  if (!contacts) return <ListSkeleton />;
   const norm = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
   const shown = contacts.filter((c) => !q.trim() || norm(`${c.name} ${c.organization} ${c.role} ${c.phone}`).includes(norm(q.trim())));
   const plural = (n: number, s: string) => `${n} ${s}${n > 1 ? "s" : ""}`;
@@ -85,7 +86,7 @@ export function ContactPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { if (data) { const c = data.contact; setF({ name: c.name, organization: c.organization, role: c.role, phone: c.phone, email: c.email, notes: c.notes }); } }, [data?.contact._id, data?.contact.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (data === undefined) return <p className="text-muted">Chargement…</p>;
+  if (data === undefined) return <DetailSkeleton />;
   if (data === null) return <p>Contact introuvable. <Link to="/contacts" className="link">Retour</Link></p>;
   const submit = async (e: FormEvent) => { e.preventDefault(); setError(null); setMsg(null); try { await update({ id: data.contact._id, ...f }); setMsg("Enregistré."); } catch (err) { setError(errorMessage(err)); } };
   const place = (p: { city: string; area: string }) => [p.area, p.city].filter(Boolean).join(", ");

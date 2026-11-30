@@ -1,3 +1,4 @@
+import { BoardSkeleton } from "../components/Loading";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -17,7 +18,7 @@ export function PipelinePage() {
   const [over, setOver] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!deals || !cats) return <p className="text-muted">Chargement…</p>;
+  if (!deals || !cats) return <BoardSkeleton />;
   const stages = cats.filter((c) => c.list === "dealStage");
   const move = async (dealId: string, stageId: string) => {
     setError(null);

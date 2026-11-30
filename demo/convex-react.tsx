@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import * as F from "./fixtures";
 
 const table: Record<string, (args: any) => unknown> = {
-  "workspace:me": () => F.me,
+  "workspace:me": () => (typeof location !== "undefined" && location.search.includes("chargement") ? { ...F.me, member: { ...F.me.member, tourDone: true } } : F.me),
   "workspace:members": () => F.members,
   "workspace:invites": () => F.invites,
   "categories:list": () => F.categories,
@@ -22,6 +22,8 @@ const table: Record<string, (args: any) => unknown> = {
 
 export function useQuery(fn: any, args?: any) {
   if (args === "skip") return undefined;
+  // ?chargement=1 freezes pages in their loading state (to review skeletons). The shell still renders.
+  if (typeof location !== "undefined" && location.search.includes("chargement") && getFunctionName(fn) !== "workspace:me") return undefined;
   const name = getFunctionName(fn);
   const f = table[name];
   if (!f) { console.warn("demo: no fixture for", name); return undefined; }

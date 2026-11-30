@@ -1,3 +1,4 @@
+import { DetailSkeleton } from "../components/Loading";
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -20,7 +21,7 @@ export function PropertyPage() {
   const { id } = useParams();
   const data = useQuery(api.properties.get, { id: id as Id<"properties"> });
   const cats = useQuery(api.categories.list, {});
-  if (data === undefined || !cats) return <p className="text-muted">Chargement…</p>;
+  if (data === undefined || !cats) return <DetailSkeleton />;
   if (data === null) return <p>Bien introuvable. <Link to="/biens" className="link">Retour</Link></p>;
   const p = data.property;
   const type = cats.find((c) => c._id === p.typeId);

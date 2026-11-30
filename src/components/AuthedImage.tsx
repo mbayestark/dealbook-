@@ -23,7 +23,7 @@ export function AuthedImage({ id, alt, className }: { id: string; alt: string; c
     return () => { live = false; };
   }, [id, token]);
   if (failed) return <div className={`grid place-items-center bg-paper text-xs text-muted ${className ?? ""}`}>Photo indisponible</div>;
-  return src ? <img src={src} alt={alt} className={className} /> : <div className={`animate-pulse bg-paper ${className ?? ""}`} aria-label="Chargement de la photo" />;
+  return src ? <img src={src} alt={alt} className={className} /> : <div className={`skeleton rounded-none ${className ?? ""}`} aria-label="Chargement de la photo" />;
 }
 
 /** Placeholder picture for the local design demo (npm run demo). */

@@ -1,3 +1,4 @@
+import { ListSkeleton } from "../components/Loading";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
@@ -17,7 +18,7 @@ const FLAGS = [["open", "Ouverte"], ["won", "Gagnée"], ["lost", "Perdue"], ["do
 
 export function SettingsPage() {
   const me = useQuery(api.workspace.me);
-  if (!me || !("workspace" in me) || !me.workspace || !me.member) return <p className="text-muted">Chargement…</p>;
+  if (!me || !("workspace" in me) || !me.workspace || !me.member) return <ListSkeleton />;
   const admin = me.member.role === "admin";
   return (
     <div className="space-y-6">

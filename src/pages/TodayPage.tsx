@@ -1,3 +1,4 @@
+import { TodaySkeleton } from "../components/Loading";
 import { useQuery } from "convex/react";
 import { useMemo, useState } from "react";
 import { api } from "../../convex/_generated/api";
@@ -32,7 +33,7 @@ export function TodayPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deals, scope, me, staleDays]);
 
-  if (deals === undefined || !me) return <p className="text-muted">Chargement…</p>;
+  if (deals === undefined || !me) return <TodaySkeleton />;
   const total = groups.overdue.length + groups.today.length;
   const stats = [
     ["en-retard", "En retard", groups.overdue.length, "text-red-800"],

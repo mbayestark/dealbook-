@@ -1,3 +1,4 @@
+import { Splash } from "./components/Loading";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { Authenticated, AuthLoading, Unauthenticated, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
@@ -17,7 +18,7 @@ import { TodayPage } from "./pages/TodayPage";
 export function App() {
   return (
     <>
-      <AuthLoading><p className="p-8 text-muted">Chargement…</p></AuthLoading>
+      <AuthLoading><Splash /></AuthLoading>
       <Unauthenticated><SignInPage /></Unauthenticated>
       <Authenticated><Workspace /></Authenticated>
     </>
@@ -39,7 +40,7 @@ function Workspace() {
       document.title = me.workspace.name;
     }
   }, [me]);
-  if (me === undefined) return <p className="p-8 text-muted">Chargement…</p>;
+  if (me === undefined) return <Splash />;
   if (!me || !me.member || !("workspace" in me) || !me.workspace) {
     return (
       <main className="mx-auto max-w-lg p-8">

@@ -1,3 +1,4 @@
+import { CardsSkeleton } from "../components/Loading";
 import { useMutation, useQuery } from "convex/react";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -42,7 +43,7 @@ export function PropertiesPage() {
       && (cap === null || (p.capacity !== undefined && p.capacity >= cap));
   }), [props, q, type, status, maxPrice, minCap]);
 
-  if (!props || !cats) return <p className="text-muted">Chargement…</p>;
+  if (!props || !cats) return <CardsSkeleton />;
   const types = cats.filter((c) => c.list === "propertyType");
   const statuses = cats.filter((c) => c.list === "propertyStatus");
   return (
