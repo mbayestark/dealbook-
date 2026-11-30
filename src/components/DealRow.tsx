@@ -17,7 +17,7 @@ function DueBadge({ deal, now }: { deal: DealListItem; now: number }) {
   return <span className="w-16 shrink-0 rounded-lg bg-paper px-1 py-1.5 text-center text-[11px] font-semibold leading-tight text-muted"><span className="block text-base text-ink">{formatDay(deal.nextActionDate).split(" ")[0]}</span>{formatDay(deal.nextActionDate).split(" ")[1]}</span>;
 }
 
-export function DealRow({ deal, now, showAssignee, onLog, note }: { deal: DealListItem; now: number; showAssignee: boolean; onLog?: () => void; note?: string }) {
+export function DealRow({ deal, now, showAssignee, onLog, note, tourTarget }: { deal: DealListItem; now: number; showAssignee: boolean; onLog?: () => void; note?: string; tourTarget?: boolean }) {
   return (
     <li className="flex items-center gap-3 border-t border-line px-3 py-3 first:border-t-0 sm:px-4">
       <DueBadge deal={deal} now={now} />
@@ -33,7 +33,7 @@ export function DealRow({ deal, now, showAssignee, onLog, note }: { deal: DealLi
       </div>
       <div className="hidden sm:block"><Pill color={deal.stageColor}>{deal.stageName}</Pill></div>
       {onLog && (
-        <button className="btn btn-sm shrink-0" onClick={onLog} aria-label={`Noter un échange : ${deal.title}`}>
+        <button className="btn btn-sm shrink-0" data-tour={tourTarget ? "log" : undefined} onClick={onLog} aria-label={`Noter un échange : ${deal.title}`}>
           <Icon name="chat" className="size-4" /><span className="hidden sm:inline">Noter un échange</span>
         </button>
       )}

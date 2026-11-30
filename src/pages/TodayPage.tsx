@@ -39,7 +39,8 @@ export function TodayPage() {
     ["aujourdhui", "Aujourd’hui", groups.today.length, ""],
     ["a-relancer", "À relancer", groups.stale.length, "text-amber-900"],
   ] as const;
-  const row = (d: DealListItem, note?: string) => <DealRow key={d._id} deal={d} now={now} showAssignee={scope === "all"} onLog={() => setLogFor(d)} note={note} />;
+  let firstRow = true; // the tour points at the first "Noter un échange" button
+  const row = (d: DealListItem, note?: string) => { const tour = firstRow; firstRow = false; return <DealRow key={d._id} deal={d} now={now} showAssignee={scope === "all"} onLog={() => setLogFor(d)} note={note} tourTarget={tour} />; };
 
   return (
     <>
@@ -48,11 +49,11 @@ export function TodayPage() {
           <h1 className="text-2xl font-bold tracking-tight">{capFirst(formatLongDay(todayKey()))}</h1>
           <p className="text-muted">{total === 0 ? "Aucune action prévue aujourd’hui." : `${total} action${total > 1 ? "s" : ""} à faire${groups.overdue.length ? `, dont ${groups.overdue.length} en retard` : ""}.`}</p>
         </div>
-        <button className="btn btn-primary hidden sm:inline-flex" onClick={() => setNewOpen(true)}><Icon name="plus" className="size-4" />Nouvelle affaire</button>
+        <button className="btn btn-primary hidden sm:inline-flex" data-tour="new-deal" onClick={() => setNewOpen(true)}><Icon name="plus" className="size-4" />Nouvelle affaire</button>
       </div>
 
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="grid grid-cols-3 gap-2 sm:w-96">
+        <div className="grid grid-cols-3 gap-2 sm:w-96" data-tour="today-stats">
           {stats.map(([id, label, n, tone]) => (
             <a key={id} href={`#${id}`} className="card px-3 py-2 hover:bg-paper">
               <span className={`block text-2xl font-bold ${n ? tone : "text-muted"}`}>{n}</span>
@@ -84,7 +85,7 @@ export function TodayPage() {
       )}
 
       {/* Phone: floating "new deal" button above the tab bar */}
-      <button className="fixed right-4 bottom-20 z-20 grid size-14 place-items-center rounded-full text-white shadow-lg sm:hidden" style={{ background: "var(--accent)" }} onClick={() => setNewOpen(true)} aria-label="Nouvelle affaire">
+      <button data-tour="new-deal" className="fixed right-4 bottom-20 z-20 grid size-14 place-items-center rounded-full text-white shadow-lg sm:hidden" style={{ background: "var(--accent)" }} onClick={() => setNewOpen(true)} aria-label="Nouvelle affaire">
         <Icon name="plus" className="size-7" />
       </button>
 

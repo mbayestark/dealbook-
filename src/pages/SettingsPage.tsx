@@ -1,5 +1,6 @@
 import { useAction, useMutation, useQuery } from "convex/react";
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { DigestSettingsCard } from "../components/DigestSettingsCard";
@@ -45,6 +46,7 @@ function MyProfile({ name, email }: { name: string; email: string }) {
       <form className="flex flex-wrap items-end gap-3" onSubmit={async (e) => { e.preventDefault(); try { await save({ displayName: v }); setMsg("Enregistré."); } catch (err) { setMsg(errorMessage(err)); } }}>
         <div className="min-w-64 flex-1"><Field label="Nom affiché" htmlFor="me-name" hint={email}><input id="me-name" className="input" value={v} onChange={(e) => setV(e.target.value)} /></Field></div>
         <button className="btn btn-primary">Enregistrer</button>
+        <Link to="/?visite=1" className="btn">Revoir la visite guidée</Link>
         {msg && <span role="status" className="text-sm text-muted">{msg}</span>}
       </form>
     </Card>

@@ -26,7 +26,7 @@ export const deals = [
   deal("d8", "Mise en relation entre une banque et un ancien ministre", "s5", "t2", null, null, "u1", 10),
 ];
 export const members = [{ userId: "u1", displayName: "Amadou Fall", role: "member", email: "proprietaire@exemple.sn" }, { userId: "u2", displayName: "Ibrahima Fall", role: "admin", email: "assistant@exemple.sn" }];
-export const me = { userId: "u2", email: "assistant@exemple.sn", member: { role: "admin", displayName: "Ibrahima Fall" }, workspace: { name: "Dealbook", accentColor: "#0f766e", staleDays: 14 } };
+export const me = { userId: "u2", email: "assistant@exemple.sn", member: { role: "admin", displayName: "Ibrahima Fall", tourDone: false }, workspace: { name: "Dealbook", accentColor: "#0f766e", staleDays: 14 } };
 export const contacts = [
   { _id: "c1", name: "M. Banquier", organization: "Banque d’affaires", role: "Associé", phone: "77 000 00 01", email: "", dealCount: 1, ownedCount: 0, referredCount: 0 },
   { _id: "c2", name: "Mme Propriétaire", organization: "", role: "", phone: "77 000 00 02", email: "", dealCount: 0, ownedCount: 2, referredCount: 0 },

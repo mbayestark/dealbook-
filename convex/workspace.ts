@@ -16,7 +16,7 @@ export const me = query({
     return {
       userId,
       email: user?.email ?? "",
-      member: { role: membership.role, displayName: membership.displayName },
+      member: { role: membership.role, displayName: membership.displayName, tourDone: membership.tourCompletedAt !== undefined },
       workspace: { name: workspace.name, accentColor: workspace.accentColor, staleDays: workspace.staleDays },
     };
   },
@@ -49,6 +49,15 @@ export const updateSettings = mutation({
       patch.staleDays = args.staleDays;
     }
     await ctx.db.patch(m.workspaceId, patch);
+  },
+});
+
+/** The guided tour was finished or skipped: don't show it again (Paramètres can replay it). */
+export const completeTour = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const m = await requireMember(ctx);
+    if (m.membership.tourCompletedAt === undefined) await ctx.db.patch(m.membership._id, { tourCompletedAt: Date.now() });
   },
 });
 

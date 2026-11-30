@@ -25,6 +25,7 @@ export default defineSchema({
     userId: v.id("users"),
     role,
     displayName: v.string(),
+    tourCompletedAt: v.optional(v.number()), // guided tour finished or skipped
   })
     .index("by_user", ["userId"])
     .index("by_workspace", ["workspaceId"]),

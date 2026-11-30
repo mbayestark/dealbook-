@@ -1,9 +1,10 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { Authenticated, AuthLoading, Unauthenticated, useQuery } from "convex/react";
-import { useEffect } from "react";
-import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "../convex/_generated/api";
 import { Icon } from "./components/icons";
+import { Tour } from "./components/Tour";
 import { ContactPage, ContactsPage } from "./pages/ContactsPage";
 import { DealPage } from "./pages/DealPage";
 import { PipelinePage } from "./pages/PipelinePage";
@@ -26,6 +27,12 @@ export function App() {
 function Workspace() {
   const me = useQuery(api.workspace.me);
   const { signOut } = useAuthActions();
+  const location = useLocation();
+  // Guided tour: once per person on first login; "?visite=1" (Paramètres) replays it.
+  const [tourOpen, setTourOpen] = useState(false);
+  const tourDone = me && "workspace" in me && me.member ? me.member.tourDone : true;
+  useEffect(() => { if (!tourDone) setTourOpen(true); }, [tourDone]);
+  useEffect(() => { if (new URLSearchParams(location.search).get("visite") === "1") setTourOpen(true); }, [location.search]);
   useEffect(() => {
     if (me && "workspace" in me && me.workspace) {
       document.documentElement.style.setProperty("--accent", me.workspace.accentColor);
@@ -51,7 +58,7 @@ function Workspace() {
           <span className="text-lg font-bold tracking-wide">{me.workspace.name}</span>
           <nav aria-label="Navigation principale" className="hidden h-full items-center gap-1 md:flex">
             {nav.map(([to, label, icon]) => (
-              <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => `inline-flex h-10 items-center gap-2 rounded-lg px-3 text-[15px] ${isActive ? "bg-white/20 font-semibold" : "text-white/85 hover:bg-white/10"}`}>
+              <NavLink key={to} to={to} end={to === "/"} data-tour={`nav-${tourKey(to)}`} className={({ isActive }) => `inline-flex h-10 items-center gap-2 rounded-lg px-3 text-[15px] ${isActive ? "bg-white/20 font-semibold" : "text-white/85 hover:bg-white/10"}`}>
                 <Icon name={icon} className="size-[18px]" />{label}
               </NavLink>
             ))}
@@ -68,13 +75,14 @@ function Workspace() {
         <ul className="grid grid-cols-5">
           {nav.map(([to, label, icon]) => (
             <li key={to}>
-              <NavLink to={to} end={to === "/"} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${isActive ? "" : "text-muted"}`} style={({ isActive }) => (isActive ? { color: "var(--accent)" } : undefined)}>
+              <NavLink to={to} end={to === "/"} data-tour={`nav-${tourKey(to)}`} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${isActive ? "" : "text-muted"}`} style={({ isActive }) => (isActive ? { color: "var(--accent)" } : undefined)}>
                 <Icon name={icon} className="size-6" />{label}
               </NavLink>
             </li>
           ))}
         </ul>
       </nav>
+      <Tour open={tourOpen} onClose={() => setTourOpen(false)} staleDays={me.workspace.staleDays} />
       <main id="main" className="mx-auto max-w-6xl px-4 pt-5 pb-28 sm:px-6 md:pb-10">
         <Routes>
           <Route path="/" element={<TodayPage />} />
@@ -92,3 +100,5 @@ function Workspace() {
     </>
   );
 }
+
+const tourKey = (to: string) => ({ "/": "today", "/pipeline": "pipeline", "/biens": "biens", "/contacts": "contacts", "/parametres": "settings" })[to] ?? to;

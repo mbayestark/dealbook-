@@ -51,7 +51,9 @@ describe("closed signup", () => {
   it("an invited person joins the inviter's workspace as a member", async () => {
     const { owner } = await setup();
     const me = await owner.as.query(api.workspace.me, {});
-    expect(me?.member).toEqual({ role: "member", displayName: "Le propriétaire" });
+    expect(me?.member).toEqual({ role: "member", displayName: "Le propriétaire", tourDone: false });
+    await owner.as.mutation(api.workspace.completeTour, {});
+    expect((await owner.as.query(api.workspace.me, {}))?.member?.tourDone).toBe(true);
     await expect(owner.as.mutation(api.workspace.updateSettings, { staleDays: 7 })).rejects.toThrow("administrateur");
   });
 });
