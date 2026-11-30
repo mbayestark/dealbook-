@@ -49,7 +49,7 @@ export function PropertiesPage() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold tracking-tight">Biens</h1>
-        <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" className="size-4" />Ajouter un bien</button>
+        <button className="btn btn-primary" data-tour="add-property" onClick={() => setAdding(true)}><Icon name="plus" className="size-4" />Ajouter un bien</button>
       </div>
       <div className="mt-4 flex gap-2">
         <div className="flex-1">

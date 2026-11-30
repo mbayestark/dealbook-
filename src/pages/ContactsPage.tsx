@@ -23,7 +23,7 @@ export function ContactsPage() {
         <button className="btn btn-primary" onClick={() => setAdding(true)}>+ Nouveau contact</button>
       </div>
       <div className="mt-4 max-w-md"><Field label="Rechercher" htmlFor="c-q"><input id="c-q" type="search" className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, organisation, téléphone" /></Field></div>
-      <ul className="card mt-4 divide-y divide-line">
+      <ul className="card mt-4 divide-y divide-line" data-tour="contacts-list">
         {shown.map((c) => (
           <li key={c._id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
             <div className="min-w-0 flex-1 basis-56">

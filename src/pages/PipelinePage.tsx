@@ -31,7 +31,7 @@ export function PipelinePage() {
         <button className="btn btn-primary" onClick={() => setNewOpen(true)}><Icon name="plus" className="size-4" />Nouvelle affaire</button>
       </div>
       {error && <p role="alert" className="mt-2 text-sm font-medium text-red-800">{error}</p>}
-      <div className="-mx-4 mt-4 flex gap-3 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6">
+      <div data-tour="pipeline-board" className="-mx-4 mt-4 flex gap-3 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6">
         {stages.map((s) => {
           const cards = deals.filter((d) => d.stageId === s._id);
           return (

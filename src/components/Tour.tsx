@@ -11,11 +11,11 @@ const STEP_LIST: Step[] = [
   { route: "/", target: "today-stats", title: "Votre journée", text: "Les actions en retard, celles du jour, et les affaires à relancer (sans date prévue, ou sans nouvelles depuis {staleDays} jours). Touchez un chiffre pour aller à la liste." },
   { route: "/", target: "log", title: "Après chaque échange", text: "Un appel, un rendez-vous, un message WhatsApp ? Touchez « Noter un échange » : une ligne de résumé, puis la prochaine action et sa date. C’est la seule habitude à prendre." },
   { route: "/", target: "new-deal", title: "Une nouvelle affaire", text: "Un nouveau dossier, une nouvelle piste : créez l’affaire ici, en donnant juste un titre." },
-  { target: "nav-pipeline", title: "Le pipeline", text: "Toutes les affaires par étape, de l’idée à la signature. Déplacez une carte pour changer son étape." },
-  { target: "nav-biens", title: "Les biens", text: "Un terrain, un immeuble, un hôtel dont vous entendez parler : notez-le en 30 secondes, avec ses photos et ses documents. Les biens peuvent être proposés pour une affaire." },
-  { target: "nav-contacts", title: "Les contacts", text: "Chaque personne avec ses affaires, ses biens et ceux qu’elle a apportés. Appel ou WhatsApp en un geste." },
-  { target: "nav-settings", title: "Le résumé du matin", text: "Chaque matin à 7 h 30, un e-mail récapitule vos actions. Vous pouvez changer l’heure ou le couper dans Paramètres, et revoir cette visite." },
-  { title: "C’est parti", text: "Commencez par les affaires « à relancer » : donnez à chacune une prochaine action et une date." },
+  { route: "/pipeline", target: "pipeline-board", title: "Le pipeline", text: "Toutes les affaires par étape, de l’idée à la signature. Déplacez une carte, ou changez son étape dans la liste sous la carte. Vous y revenez avec l’onglet « Pipeline »." },
+  { route: "/biens", target: "add-property", title: "Les biens", text: "Un terrain, un immeuble, un hôtel dont vous entendez parler : notez-le en 30 secondes avec « Ajouter un bien », puis ajoutez photos et documents. Onglet « Biens »." },
+  { route: "/contacts", target: "contacts-list", title: "Les contacts", text: "Chaque personne avec ses affaires, ses biens et ceux qu’elle a apportés. Appel ou WhatsApp en un geste depuis sa fiche. Onglet « Contacts »." },
+  { route: "/parametres", target: "digest", title: "Le résumé du matin", text: "Chaque matin à 7 h 30, un e-mail récapitule vos actions. Changez l’heure ou coupez-le ici. Cette visite peut être revue depuis « Mon profil », juste au-dessus." },
+  { route: "/", title: "C’est parti", text: "Commencez par les affaires « à relancer » : donnez à chacune une prochaine action et une date." },
 ];
 
 /** French typography: non-breaking spaces inside « » and before : ; ? ! */
