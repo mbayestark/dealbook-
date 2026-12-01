@@ -63,7 +63,7 @@ export function DealPage() {
         {TABS.map(([t, label]) => (
           <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}
             className={`min-h-10 min-w-0 rounded-full border-[1.5px] px-1 text-[12px] font-semibold min-[360px]:text-[13px] ${tab === t ? "border-deep bg-deep text-white" : "border-line bg-white text-ink"}`}>
-            {label}{t === "echanges" && data.interactions.length > 0 && <span className={tab === t ? "text-white/70" : "text-muted"}> {data.interactions.length}</span>}
+            {t === "documents" ? <><span className="min-[360px]:hidden">Docs</span><span className="hidden min-[360px]:inline">Documents</span></> : label}{t === "echanges" && data.interactions.length > 0 && <span className={tab === t ? "text-white/70" : "text-muted"}> {data.interactions.length}</span>}
           </button>
         ))}
       </div>
