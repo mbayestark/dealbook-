@@ -35,7 +35,7 @@ export function DealPage() {
   const type = cats.find((c) => c._id === deal.typeId);
   const show = (t: Tab) => (tab === t ? "" : "hidden lg:block");
   const facts: [string, string][] = [
-    ["Montant", deal.estimatedValue !== undefined ? formatFCFA(deal.estimatedValue) : "Non précisé"],
+    ["Montant", deal.estimatedValue != null ? formatFCFA(deal.estimatedValue) : "Non précisé"],
     ["Contact", data.contacts[0]?.name ?? "Aucun"],
     ["Responsable", data.assigneeName],
     ["Prochaine date", deal.nextActionDate ? formatDay(deal.nextActionDate) : "Sans date"],
@@ -59,10 +59,10 @@ export function DealPage() {
       <p className="mt-2 px-1 text-[12.5px] text-muted">Créée par {data.createdByName} · modifiée par {data.updatedByName} {formatAgo(deal.lastTouchedAt, Date.now())}</p>
 
       {/* Phone and tablet: tabs. Computer: everything, in two columns. */}
-      <div role="group" aria-label="Sections de l’affaire" className="-mx-4 mt-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:hidden">
+      <div role="group" aria-label="Sections de l’affaire" className="mt-4 grid grid-cols-4 gap-1.5 lg:hidden">
         {TABS.map(([t, label]) => (
           <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}
-            className={`min-h-10 shrink-0 rounded-full border-[1.5px] px-3.5 text-[13px] font-semibold ${tab === t ? "border-deep bg-deep text-white" : "border-line bg-white text-ink"}`}>
+            className={`min-h-10 min-w-0 rounded-full border-[1.5px] px-1 text-[12px] font-semibold min-[360px]:text-[13px] ${tab === t ? "border-deep bg-deep text-white" : "border-line bg-white text-ink"}`}>
             {label}{t === "echanges" && data.interactions.length > 0 && <span className={tab === t ? "text-white/70" : "text-muted"}> {data.interactions.length}</span>}
           </button>
         ))}
@@ -170,7 +170,7 @@ function NextActionCard({ deal, members, stageOpen, onLog, assigneeName }: { dea
               {deal.reminderAt && <p className="mt-2 text-[13px] text-muted">{deal.reminderSentAt ? "Rappel envoyé" : `Rappel par e-mail le ${formatDay(dayKey(deal.reminderAt))} à ${toLocalDateTime(deal.reminderAt).slice(11)}`}</p>}
             </>
           ) : <p className="mt-3 rounded-xl bg-[#fdf3e1] px-3 py-2.5 text-[14px] font-medium text-amber">Aucune prochaine action : cette affaire apparaît dans « À relancer ».</p>}
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:flex">
+          <div className={`mt-4 grid gap-2 sm:flex ${deal.nextAction ? "grid-cols-2" : "grid-cols-1"}`}>
             <button className="btn btn-dark" onClick={onLog}><Icon name="chat" className="size-4" />Noter un échange</button>
             <button className="btn" onClick={() => { setWhat(deal.nextAction ?? ""); setWhen(deal.nextActionDate ?? todayKey()); setWho(deal.assignedTo); setRemind(deal.reminderAt && !deal.reminderSentAt ? toLocalDateTime(deal.reminderAt) : ""); setEditing(true); }}>{deal.nextAction ? "Modifier" : "Définir la prochaine action"}</button>
           </div>

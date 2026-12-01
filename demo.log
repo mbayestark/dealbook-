@@ -1,0 +1,11 @@
+
+> dealbook@0.1.0 demo
+> vite --config vite.demo.config.ts --port 5180
+
+
+  VITE v8.4.0  ready in 432 ms
+
+  ➜  Local:   http://localhost:5180/
+  ➜  Network: use --host to expose
+6:44:41 PM [vite] (client) hmr update /src/pages/DealPage.tsx, /src/index.css
+6:44:55 PM [vite] (client) hmr update /src/pages/DealPage.tsx, /src/index.css

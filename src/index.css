@@ -29,7 +29,7 @@ dialog::backdrop { background: rgb(15 30 22 / 0.5); }
 
 @layer components {
   /* Buttons: 44 px minimum touch target. */
-  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-[14px] font-semibold whitespace-nowrap transition-colors hover:bg-paper disabled:opacity-50; }
+  .btn { @apply inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-center text-[14px] leading-tight font-semibold transition-colors hover:bg-paper disabled:opacity-50; }
   .btn-primary { @apply border-transparent text-white; background: var(--accent); }
   .btn-primary:hover { background: color-mix(in srgb, var(--accent) 82%, black); }
   .btn-dark { @apply border-transparent bg-deep text-white hover:bg-[#083c38]; }
