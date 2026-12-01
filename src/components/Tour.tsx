@@ -14,7 +14,7 @@ const STEP_LIST: Step[] = [
   { route: "/pipeline", target: "pipeline-board", title: "Le pipeline", text: "Toutes les affaires par étape, de l’idée à la signature. Déplacez une carte, ou changez son étape dans la liste sous la carte. Vous y revenez avec l’onglet « Pipeline »." },
   { route: "/biens", target: "add-property", title: "Les biens", text: "Un terrain, un immeuble, un hôtel dont vous entendez parler : notez-le en 30 secondes avec « Ajouter un bien », puis ajoutez photos et documents. Onglet « Biens »." },
   { route: "/contacts", target: "contacts-list", title: "Les contacts", text: "Chaque personne avec ses affaires, ses biens et ceux qu’elle a apportés. Appel ou WhatsApp en un geste depuis sa fiche. Onglet « Contacts »." },
-  { route: "/parametres", target: "digest", title: "Le résumé du matin", text: "Chaque matin à 7 h 30, un e-mail récapitule vos actions. Changez l’heure ou coupez-le ici. Cette visite peut être revue depuis « Mon profil », juste au-dessus." },
+  { route: "/parametres", target: "digest", title: "Le résumé du matin", text: "Chaque matin à 7 h 30, un e-mail récapitule vos actions. Changez l’heure ou coupez-le ici. Cette visite peut être revue depuis « Mon profil », juste au-dessus. Sur téléphone, Paramètres est sous vos initiales, en haut à droite." },
   { route: "/", title: "C’est parti", text: "Commencez par les affaires « à relancer » : donnez à chacune une prochaine action et une date." },
 ];
 
@@ -103,9 +103,9 @@ export function Tour({ open, onClose, staleDays }: { open: boolean; onClose: () 
           style={{ left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2, boxShadow: "0 0 0 9999px rgb(10 25 18 / 0.6)", outline: "3px solid white" }} />
       ) : <div className="absolute inset-0 bg-[rgb(10_25_18/0.6)]" />}
       <div ref={bubble} role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-text"
-        className="absolute w-[min(340px,calc(100vw-24px))] rounded-2xl bg-white p-5 text-ink shadow-2xl" style={bubbleStyle}>
-        <p className="text-xs font-semibold text-muted">Étape {i + 1} sur {STEPS.length}</p>
-        <h2 id="tour-title" className="mt-1 text-lg font-bold">{step.title}</h2>
+        className="absolute w-[min(340px,calc(100vw-24px))] rounded-[20px] bg-white p-5 text-ink shadow-2xl" style={bubbleStyle}>
+        <p className="eyebrow">Étape {i + 1} sur {STEPS.length}</p>
+        <h2 id="tour-title" className="mt-1 font-display text-lg font-bold text-deep">{step.title}</h2>
         <p id="tour-text" className="mt-1 text-[15px] leading-relaxed">{step.text}</p>
         <div className="mt-3 flex gap-1" aria-hidden="true">
           {STEPS.map((_, k) => <span key={k} className="h-1.5 flex-1 rounded-full" style={{ background: k <= i ? "var(--accent)" : "#dde4e0" }} />)}

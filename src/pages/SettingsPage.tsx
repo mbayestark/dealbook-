@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { DigestSettingsCard } from "../components/DigestSettingsCard";
-import { ErrorText, Field } from "../components/ui";
+import { ErrorText, Field, PageHeader } from "../components/ui";
 import { errorMessage } from "../lib/errors";
 
 const LISTS = [
@@ -21,8 +21,8 @@ export function SettingsPage() {
   if (!me || !("workspace" in me) || !me.workspace || !me.member) return <ListSkeleton />;
   const admin = me.member.role === "admin";
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold tracking-tight">Paramètres</h1>
+    <div className="mx-auto max-w-3xl space-y-5">
+      <PageHeader eyebrow="Compte" title="Paramètres" />
       <MyProfile name={me.member.displayName} email={me.email} />
       <DigestSettingsCard />
       {admin && <WorkspaceSettings ws={me.workspace} />}
@@ -35,7 +35,7 @@ export function SettingsPage() {
 }
 
 function Card({ title, id, children }: { title: string; id: string; children: React.ReactNode }) {
-  return <section className="card p-5" aria-labelledby={id}><h2 id={id} className="section-title mb-3">{title}</h2>{children}</section>;
+  return <section className="card p-4 sm:p-5" aria-labelledby={id}><h2 id={id} className="section-title mb-3">{title}</h2>{children}</section>;
 }
 
 function MyProfile({ name, email }: { name: string; email: string }) {
@@ -161,16 +161,16 @@ function CategoryList({ list, label, items, admin }: { list: Doc<"categories">["
           <li key={c._id} className="flex flex-wrap items-center gap-2 px-2 py-1.5">
             {admin ? <>
               <input aria-label={`Couleur de ${c.name}`} type="color" className="size-9 shrink-0 cursor-pointer rounded border border-line" defaultValue={c.color} onBlur={(e) => e.target.value !== c.color && void run(() => update({ id: c._id, color: e.target.value }))} />
-              <input aria-label={`Nom de ${c.name}`} className="input min-h-9 flex-1 basis-32" defaultValue={c.name} onBlur={(e) => e.target.value.trim() !== c.name && void run(() => update({ id: c._id, name: e.target.value }))} />
+              <input aria-label={`Nom de ${c.name}`} className="input flex-1 basis-32" defaultValue={c.name} onBlur={(e) => e.target.value.trim() !== c.name && void run(() => update({ id: c._id, name: e.target.value }))} />
               {list === "dealStage" && (
-                <select aria-label={`Comportement de ${c.name}`} className="input min-h-9 w-auto" value={c.flag ?? "open"} onChange={(e) => void run(() => update({ id: c._id, flag: e.target.value as NonNullable<Doc<"categories">["flag"]> }))}>
+                <select aria-label={`Comportement de ${c.name}`} className="input w-auto" value={c.flag ?? "open"} onChange={(e) => void run(() => update({ id: c._id, flag: e.target.value as NonNullable<Doc<"categories">["flag"]> }))}>
                   {FLAGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               )}
               <button className="btn btn-sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Monter ${c.name}`}>↑</button>
               <button className="btn btn-sm" disabled={i === active.length - 1} onClick={() => move(i, 1)} aria-label={`Descendre ${c.name}`}>↓</button>
               <button className="btn btn-sm" onClick={() => void run(() => update({ id: c._id, archived: true }))}>Archiver</button>
-              <button className="btn btn-sm text-red-800" onClick={() => void run(() => remove({ id: c._id as Id<"categories"> }))}>Supprimer</button>
+              <button className="btn btn-sm text-late" onClick={() => void run(() => remove({ id: c._id as Id<"categories"> }))}>Supprimer</button>
             </> : <span className="flex items-center gap-2 py-1"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: c.color }} />{c.name}{list === "dealStage" && <span className="text-xs text-muted">({FLAGS.find((f) => f[0] === c.flag)?.[1]})</span>}</span>}
           </li>
         ))}
@@ -180,7 +180,7 @@ function CategoryList({ list, label, items, admin }: { list: Doc<"categories">["
       )}
       <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void run(async () => { await create({ list, name }); setName(""); }); }}>
         <label htmlFor={`new-${list}`} className="sr-only">Nouvelle entrée : {label}</label>
-        <input id={`new-${list}`} className="input min-h-9" placeholder="Nouvelle entrée" value={name} onChange={(e) => setName(e.target.value)} />
+        <input id={`new-${list}`} className="input" placeholder="Nouvelle entrée" value={name} onChange={(e) => setName(e.target.value)} />
         <button className="btn btn-sm">Ajouter</button>
       </form>
       <ErrorText>{error}</ErrorText>

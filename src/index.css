@@ -1,30 +1,58 @@
 @import "tailwindcss";
+/* Self-hosted fonts (bundled by Vite: no request to Google). */
+@import "@fontsource-variable/inter/index.css";
+@import "@fontsource/lexend/600.css";
+@import "@fontsource/lexend/700.css";
+@import "@fontsource/lexend/800.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/600.css";
 
 @theme {
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --color-ink: #17221d;
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Lexend", "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-ink: #13201a;
   --color-muted: #55635c;
-  --color-line: #dde4e0;
-  --color-paper: #f3f5f2;
+  --color-line: #e0e7e3;
+  --color-paper: #f3f6f4;
+  --color-deep: #0b4f4a;
+  --color-amber: #9a5c00;
+  --color-amber-light: #f2b24c;
+  --color-late: #b42318;
 }
 
 :root { --accent: #0f766e; }
-body { background: var(--color-paper); color: var(--color-ink); -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--color-paper); color: var(--color-ink); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 70%, white); outline-offset: 2px; }
-dialog::backdrop { background: rgb(15 30 22 / 0.45); }
+dialog::backdrop { background: rgb(15 30 22 / 0.5); }
 
 @layer components {
-  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-semibold whitespace-nowrap hover:bg-paper disabled:opacity-50; }
+  /* Buttons: 44 px minimum touch target. */
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-[14px] font-semibold whitespace-nowrap transition-colors hover:bg-paper disabled:opacity-50; }
   .btn-primary { @apply border-transparent text-white; background: var(--accent); }
-  .btn-primary:hover { background: color-mix(in srgb, var(--accent) 85%, black); }
-  .btn-sm { @apply min-h-9 px-3 text-xs; }
-  .input { @apply min-h-11 w-full rounded-lg border border-[#b9c4bd] bg-white px-3 text-[15px]; }
-  .label { @apply mb-1 block text-[13px] font-medium text-muted; }
+  .btn-primary:hover { background: color-mix(in srgb, var(--accent) 82%, black); }
+  .btn-dark { @apply border-transparent bg-deep text-white hover:bg-[#083c38]; }
+  .btn-sm { @apply min-h-9 rounded-lg px-3 text-[13px]; }
+  .btn-icon { @apply inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-paper hover:text-ink; }
+
+  /* Fields: 16 px text so iPhone does not zoom when a field is focused. */
+  .input { @apply min-h-[46px] w-full rounded-xl border-[1.5px] border-[#cfd8d3] bg-white px-3.5 text-[16px] text-ink transition-colors placeholder:text-[#7b8982] hover:border-[#b5c1ba]; }
+  .input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+  select.input { @apply appearance-none bg-no-repeat pr-10; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2355635c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-size: 18px; background-position: right 12px center; }
+  textarea.input { @apply py-2.5 leading-relaxed; }
+  .label { @apply mb-1.5 block text-[13px] font-semibold text-[#34423b]; }
+
   /* relative: keeps visually hidden labels inside their card (they otherwise widened the Pipeline page). */
-  .card { @apply relative rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgb(16_40_28/0.04)]; }
-  .btn-icon { @apply inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-ink; }
-  .section-title { @apply text-base font-bold tracking-tight; }
-  .link { color: var(--accent); @apply font-medium underline-offset-2 hover:underline; }
+  .card { @apply relative rounded-[18px] border border-line bg-white shadow-[0_1px_2px_rgb(16_40_28/0.04)]; }
+  .card-dark { @apply relative rounded-[18px] bg-deep text-white shadow-[0_10px_24px_rgb(11_79_74/0.18)]; }
+
+  /* Type scale: eyebrow, page title, section head, body, details. */
+  .eyebrow { @apply text-[11px] font-bold tracking-[0.14em] text-amber uppercase; }
+  .page-title { @apply font-display text-[26px] leading-tight font-extrabold tracking-[-0.02em] text-deep sm:text-[30px]; }
+  .section-title { @apply font-display text-[13px] font-bold tracking-[0.07em] text-deep uppercase; }
+  .mono { @apply font-mono text-[12px]; }
+  .link { color: var(--accent); @apply font-semibold underline-offset-2 hover:underline; }
 }
 
 /* Loading: shimmering skeletons and the splash bar. Still for people who prefer reduced motion. */
@@ -32,11 +60,11 @@ dialog::backdrop { background: rgb(15 30 22 / 0.45); }
 @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @layer components {
-  .skeleton { @apply rounded-md; background: linear-gradient(90deg, #e7ece8 25%, #f3f6f3 50%, #e7ece8 75%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+  .skeleton { @apply rounded-md; background: linear-gradient(90deg, #e4eae6 25%, #f1f5f2 50%, #e4eae6 75%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
   .splash-bar { animation: slide 1.1s ease-in-out infinite; }
   .fade-in { animation: fade-in 0.25s ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton, .splash-bar, .fade-in { animation: none; }
-  .skeleton { background: #e7ece8; }
+  .skeleton { background: #e4eae6; }
 }

@@ -9,7 +9,7 @@ import { AuthedImage } from "../components/AuthedImage";
 import { Icon } from "../components/icons";
 import { CategorySelect } from "../components/CategorySelect";
 import { ContactPicker, contactArgs, type PickedContact } from "../components/ContactPicker";
-import { Dialog, ErrorText, Field, Pill } from "../components/ui";
+import { Dialog, Empty, ErrorText, Field, PageHeader, Pill } from "../components/ui";
 import { formatFCFA } from "../../shared/format";
 import { errorMessage } from "../lib/errors";
 import { parseAmount } from "../lib/images";
@@ -48,11 +48,9 @@ export function PropertiesPage() {
   const statuses = cats.filter((c) => c.list === "propertyStatus");
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">Biens</h1>
-        <button className="btn btn-primary" data-tour="add-property" onClick={() => setAdding(true)}><Icon name="plus" className="size-4" />Ajouter un bien</button>
-      </div>
-      <div className="mt-4 flex gap-2">
+      <PageHeader eyebrow={`Carnet · ${props.length} bien${props.length > 1 ? "s" : ""}`} title="Biens"
+        actions={<button className="btn btn-primary" data-tour="add-property" onClick={() => setAdding(true)}><Icon name="plus" className="size-4" />Ajouter un bien</button>} />
+      <div className="flex gap-2">
         <div className="flex-1">
           <label htmlFor="pf-q" className="sr-only">Rechercher un bien</label>
           <input id="pf-q" type="search" className="input" placeholder="Rechercher : lieu, propriétaire…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -67,22 +65,19 @@ export function PropertiesPage() {
         <Field label="Prix max (FCFA)" htmlFor="pf-price"><AmountInput id="pf-price" value={maxPrice} onChange={setMaxPrice} /></Field>
         <Field label="Capacité min (pers.)" htmlFor="pf-cap"><input id="pf-cap" className="input" inputMode="numeric" value={minCap} onChange={(e) => setMinCap(e.target.value)} /></Field>
       </div>
-      <p className="mt-3 text-sm text-muted" aria-live="polite">{filtered.length} bien{filtered.length > 1 ? "s" : ""}{filtered.length !== props.length ? ` sur ${props.length}` : ""}</p>
-      {props.length === 0 ? <p className="card mt-3 px-4 py-6 text-muted">Aucun bien pour l’instant. Ajoutez le premier dès que vous en entendez parler.</p> : (
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <p className="mt-4 mb-3 text-[13px] font-semibold text-muted" aria-live="polite">{filtered.length} bien{filtered.length > 1 ? "s" : ""}{filtered.length !== props.length ? ` sur ${props.length}` : ""}</p>
+      {props.length === 0 ? <Empty title="Aucun bien pour l’instant.">Ajoutez le premier dès que vous en entendez parler.</Empty> : (
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((p) => (
             <li key={p._id} className="card overflow-hidden">
-              <Link to={`/biens/${p._id}`} className="block hover:bg-paper">
-                {p.coverPhotoId ? <AuthedImage id={p.coverPhotoId} alt="" className="aspect-[16/10] w-full object-cover" /> : <div className="grid aspect-[16/10] place-items-center bg-paper text-sm text-muted">Pas de photo</div>}
-                <div className="space-y-1.5 p-3">
-                  <p className="font-semibold">{propertyLabel(p)}</p>
-                  <div className="flex flex-wrap gap-1.5"><Pill color={p.typeColor}>{p.typeName}</Pill><Pill color={p.statusColor}>{p.statusName}</Pill></div>
-                  <p className="text-sm text-muted">
-                    {[p.area, p.city].filter(Boolean).join(", ") || "Lieu non précisé"}
-                    {p.askingPrice !== undefined && <> · {formatFCFA(p.askingPrice)}</>}
-                    {p.capacity !== undefined && <> · {p.capacity} pers.</>}
-                    {p.ownerName && <> · {p.ownerName}</>}
-                  </p>
+              <Link to={`/biens/${p._id}`} className="group block">
+                {p.coverPhotoId ? <AuthedImage id={p.coverPhotoId} alt="" className="aspect-[16/10] w-full object-cover" /> : <div className="grid aspect-[16/10] place-items-center bg-[#e9eeeb] text-muted"><span className="flex flex-col items-center gap-1 text-[13px]"><Icon name="building" className="size-7" />Pas de photo</span></div>}
+                <div className="p-4">
+                  <p className="text-[11px] font-bold tracking-[0.1em] text-amber uppercase">{[p.area, p.city].filter(Boolean).join(", ") || "Lieu non précisé"}</p>
+                  <p className="mt-1 font-display text-[16px] leading-snug font-bold text-deep group-hover:underline">{propertyLabel(p)}</p>
+                  <p className="mt-1 font-semibold">{p.askingPrice !== undefined ? formatFCFA(p.askingPrice) : <span className="font-normal text-muted">Prix non précisé</span>}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5"><Pill color={p.typeColor}>{p.typeName}</Pill><Pill color={p.statusColor}>{p.statusName}</Pill></div>
+                  {(p.capacity !== undefined || p.ownerName) && <p className="mt-2.5 border-t border-line pt-2.5 text-[13px] text-muted">{[p.capacity !== undefined && `${p.capacity} pers.`, p.ownerName && `Propriétaire : ${p.ownerName}`].filter(Boolean).join(" · ")}</p>}
                 </div>
               </Link>
             </li>
@@ -145,7 +140,7 @@ function QuickAddProperty({ open, onClose }: { open: boolean; onClose: () => voi
             <Field label="Capacité (personnes)" htmlFor="qa-cap"><input id="qa-cap" className="input" inputMode="numeric" value={capacity} onChange={(e) => setCapacity(e.target.value)} /></Field>
           </div>
         )}
-        {askCapacity && <p className="text-xs text-muted">Pièces et capacité permettent de retrouver ce bien pour une demande (ex. : logement pour 20 personnes).</p>}
+        {askCapacity && <p className="text-[13px] text-muted">Pièces et capacité permettent de retrouver ce bien pour une demande (ex. : logement pour 20 personnes).</p>}
         <ErrorText>{error}</ErrorText>
         <div className="flex justify-end gap-2"><button type="button" className="btn" onClick={onClose}>Annuler</button><button className="btn btn-primary">Enregistrer</button></div>
       </form>

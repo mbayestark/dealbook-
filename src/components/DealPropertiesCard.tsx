@@ -18,7 +18,7 @@ export function DealPropertiesCard({ dealId }: { dealId: Id<"deals"> }) {
   if (!linked || !all) return null;
   const available = all.filter((p) => !linked.some((l) => l.propertyId === p._id));
   return (
-    <section className="card p-5" aria-labelledby="h-dprops">
+    <section className="card p-4 sm:p-5" aria-labelledby="h-dprops">
       <h2 id="h-dprops" className="section-title">Biens proposés</h2>
       {linked.length === 0 ? <p className="mt-2 text-muted">Aucun bien lié.</p> : (
         <ul className="mt-2 divide-y divide-line">
@@ -29,7 +29,7 @@ export function DealPropertiesCard({ dealId }: { dealId: Id<"deals"> }) {
                 <p className="text-xs text-muted">{[l.area, l.city].filter(Boolean).join(", ")}{l.askingPrice !== null && ` · ${formatFCFA(l.askingPrice)}`}</p>
               </div>
               <label className="sr-only" htmlFor={`dl-${l.linkId}`}>État de {propertyLabel(l)}</label>
-              <select id={`dl-${l.linkId}`} className="input min-h-9 w-auto" value={l.state} onChange={(e) => void link({ dealId, propertyId: l.propertyId, state: e.target.value as "shortlisted" })}>
+              <select id={`dl-${l.linkId}`} className="input w-auto" value={l.state} onChange={(e) => void link({ dealId, propertyId: l.propertyId, state: e.target.value as "shortlisted" })}>
                 {Object.entries(LINK_STATE).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
               </select>
               <button className="btn-icon" onClick={() => void unlink({ linkId: l.linkId })} aria-label={`Retirer ${propertyLabel(l)}`} title="Retirer"><Icon name="x" className="size-[18px]" /></button>

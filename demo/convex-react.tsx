@@ -31,8 +31,10 @@ export function useQuery(fn: any, args?: any) {
 }
 export const useMutation = () => async () => undefined;
 export const useAction = () => async () => ({ link: "https://dealbook.exemple/invitation?token=demo", emailStatus: "sent", status: "sent", to: "demo" });
-export const Authenticated = ({ children }: { children: ReactNode }) => <>{children}</>;
-export const Unauthenticated = (_: { children: ReactNode }) => null;
+// "?connexion=1" shows the sign-in screen instead of the app.
+const signedOut = () => new URLSearchParams(location.search).has("connexion");
+export const Authenticated = ({ children }: { children: ReactNode }) => (signedOut() ? null : <>{children}</>);
+export const Unauthenticated = ({ children }: { children: ReactNode }) => (signedOut() ? <>{children}</> : null);
 export const AuthLoading = (_: { children: ReactNode }) => null;
 export class ConvexReactClient { constructor(_url: string) {} }
 export const useConvexAuth = () => ({ isLoading: false, isAuthenticated: true });

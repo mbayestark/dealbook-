@@ -33,7 +33,7 @@ export function DigestSettingsCard() {
     <label className="flex min-h-11 items-center gap-2"><input type="checkbox" className="size-5" checked={f.sections[k]} onChange={(e) => setF({ ...f, sections: { ...f.sections, [k]: e.target.checked } })} />{label}</label>
   );
   return (
-    <section className="card p-5" aria-labelledby="h-digest">
+    <section className="card p-4 sm:p-5" aria-labelledby="h-digest">
       <div data-tour="digest">
         <h2 id="h-digest" className="section-title mb-1">Mon résumé quotidien</h2>
         <p className="mb-4 text-sm text-muted">Un e-mail avec vos actions du jour, en retard et à relancer. Aucun e-mail les jours sans rien à signaler.</p>

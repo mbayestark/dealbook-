@@ -64,7 +64,7 @@ export function DocumentsCard({ target }: { target: Target }) {
   };
 
   return (
-    <section className="card p-5" aria-labelledby="h-docs">
+    <section className="card p-4 sm:p-5" aria-labelledby="h-docs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="h-docs" className="section-title">Documents {docs && docs.length > 0 && <span className="font-medium text-muted">({docs.length})</span>}</h2>
         <button className="btn btn-sm" disabled={!!busy} onClick={() => input.current?.click()}><Icon name="plus" className="size-4" />Ajouter</button>
@@ -84,7 +84,7 @@ export function DocumentsCard({ target }: { target: Target }) {
               </div>
               {confirm === d._id ? (
                 <span className="flex shrink-0 gap-1">
-                  <button className="btn btn-sm text-red-800" onClick={() => void remove({ id: d._id }).then(() => setConfirm(null), (e) => setError(errorMessage(e)))}>Supprimer</button>
+                  <button className="btn btn-sm text-late" onClick={() => void remove({ id: d._id }).then(() => setConfirm(null), (e) => setError(errorMessage(e)))}>Supprimer</button>
                   <button className="btn-icon" onClick={() => setConfirm(null)} aria-label="Annuler"><Icon name="x" className="size-[18px]" /></button>
                 </span>
               ) : (

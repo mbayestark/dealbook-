@@ -9,7 +9,7 @@ import { AuthedImage } from "../components/AuthedImage";
 import { CategorySelect } from "../components/CategorySelect";
 import { ContactPicker, contactArgs, type PickedContact } from "../components/ContactPicker";
 import { DocumentsCard } from "../components/DocumentsCard";
-import { ErrorText, Field } from "../components/ui";
+import { ErrorText, Field, PageHeader } from "../components/ui";
 import { formatAgo, formatFCFA } from "../../shared/format";
 import { errorMessage } from "../lib/errors";
 import { parseAmount, resizeImage } from "../lib/images";
@@ -27,10 +27,9 @@ export function PropertyPage() {
   const type = cats.find((c) => c._id === p.typeId);
   return (
     <>
-      <Link to="/biens" className="link text-sm">← Biens</Link>
-      <h1 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">{propertyLabel({ ...p, typeName: type?.name ?? "" })}</h1>
-      <p className="mt-1 text-sm text-muted">Ajouté par {data.createdByName} · modifié par {data.updatedByName} {formatAgo(p.updatedAt, Date.now())}{p.askingPrice !== undefined && <> · {formatFCFA(p.askingPrice)}</>}</p>
-      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <PageHeader back={{ to: "/biens", label: "Biens" }} eyebrow={[type?.name, [p.area, p.city].filter(Boolean).join(", ")].filter(Boolean).join(" · ")} title={propertyLabel({ ...p, typeName: type?.name ?? "" })} />
+      <p className="-mt-3 mb-5 text-[13px] text-muted">Ajouté par {data.createdByName} · modifié par {data.updatedByName} {formatAgo(p.updatedAt, Date.now())}{p.askingPrice !== undefined && <> · {formatFCFA(p.askingPrice)}</>}</p>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           <Photos propertyId={p._id} photos={data.photos} />
           <DocumentsCard target={{ kind: "property", id: p._id }} />
@@ -71,7 +70,7 @@ function PropertyForm({ property: p, cats, owner, referrer }: { property: Doc<"p
     } catch (err) { setError(errorMessage(err)); }
   };
   return (
-    <section className="card space-y-4 p-5" aria-labelledby="h-prop">
+    <section className="card space-y-4 p-4 sm:p-5" aria-labelledby="h-prop">
       <h2 id="h-prop" className="section-title">Informations</h2>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Type" htmlFor="p-type"><CategorySelect id="p-type" categories={types} value={p.typeId} onChange={(v) => v && run({ typeId: v })} onCreate={(n) => run({ newTypeName: n })} /></Field>
@@ -89,7 +88,7 @@ function PropertyForm({ property: p, cats, owner, referrer }: { property: Doc<"p
           <Field label="Pièces" htmlFor="p-rooms"><input id="p-rooms" className="input" inputMode="numeric" value={f.rooms} onChange={set("rooms")} /></Field>
           <Field label="Capacité (personnes)" htmlFor="p-cap"><input id="p-cap" className="input" inputMode="numeric" value={f.capacity} onChange={set("capacity")} /></Field>
         </div>
-        {typeKey && NEEDS_CAPACITY.has(typeKey) && (!f.rooms || !f.capacity) && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Renseignez pièces et capacité : sans elles, ce bien n’apparaîtra pas dans une recherche par capacité.</p>}
+        {typeKey && NEEDS_CAPACITY.has(typeKey) && (!f.rooms || !f.capacity) && <p className="rounded-xl bg-[#fdf3e1] px-3 py-2.5 text-[14px] text-amber">Renseignez pièces et capacité : sans elles, ce bien n’apparaîtra pas dans une recherche par capacité.</p>}
         <ContactPicker id="p-owner" label="Propriétaire" value={own} onChange={setOwn} />
         <ContactPicker id="p-ref" label="Apporté par" value={ref} onChange={setRef} />
         <Field label="Notes" htmlFor="p-notes"><textarea id="p-notes" className="input min-h-24 py-2" value={f.notes} onChange={set("notes")} /></Field>
@@ -133,29 +132,29 @@ function Photos({ propertyId, photos }: { propertyId: Id<"properties">; photos: 
   };
 
   return (
-    <section className="card p-5" aria-labelledby="h-photos">
+    <section className="card p-4 sm:p-5" aria-labelledby="h-photos">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="h-photos" className="section-title">Photos <span className="text-muted">({photos.length})</span></h2>
+        <h2 id="h-photos" className="section-title">Photos <span className="font-sans tracking-normal text-muted">({photos.length})</span></h2>
         <button className="btn btn-sm" disabled={!!busy} onClick={() => input.current?.click()}>+ Ajouter des photos</button>
         <input ref={input} type="file" accept="image/*" multiple className="sr-only" aria-label="Ajouter des photos" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} />
       </div>
       {busy && <p role="status" className="mt-2 text-sm text-muted">{busy}</p>}
       {photos.length === 0 ? <p className="mt-3 text-muted">Aucune photo. Sur téléphone, « Ajouter » propose l’appareil photo ou la galerie.</p> : shown && (
         <div className="mt-3">
-          <AuthedImage id={shown._id} alt={shown.caption || "Photo du bien"} className="max-h-[60vh] w-full rounded-lg bg-paper object-contain" />
+          <AuthedImage id={shown._id} alt={shown.caption || "Photo du bien"} className="max-h-[60vh] w-full rounded-xl bg-paper object-contain" />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <label htmlFor="ph-caption" className="sr-only">Légende</label>
-            <input id="ph-caption" key={shown._id} className="input min-h-9 flex-1 basis-48" placeholder="Légende" defaultValue={shown.caption} onBlur={(e) => e.target.value !== shown.caption && void updatePhoto({ id: shown._id, caption: e.target.value })} />
+            <input id="ph-caption" key={shown._id} className="input flex-1 basis-48" placeholder="Légende" defaultValue={shown.caption} onBlur={(e) => e.target.value !== shown.caption && void updatePhoto({ id: shown._id, caption: e.target.value })} />
             {current > 0 && <button className="btn btn-sm" onClick={() => void updatePhoto({ id: shown._id, move: "first" }).then(() => setCurrent(0))}>Mettre en couverture</button>}
             {confirm ? <>
-              <button className="btn btn-sm text-red-800" onClick={() => void removePhoto({ id: shown._id }).then(() => { setConfirm(false); setCurrent(Math.max(0, current - 1)); })}>Confirmer la suppression</button>
+              <button className="btn btn-sm text-late" onClick={() => void removePhoto({ id: shown._id }).then(() => { setConfirm(false); setCurrent(Math.max(0, current - 1)); })}>Confirmer la suppression</button>
               <button className="btn btn-sm" onClick={() => setConfirm(false)}>Annuler</button>
             </> : <button className="btn btn-sm" onClick={() => setConfirm(true)}>Supprimer</button>}
           </div>
           {photos.length > 1 && (
             <ul className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Miniatures">
               {photos.map((ph, i) => (
-                <li key={ph._id}><button className={`block overflow-hidden rounded-md border-2 ${i === current ? "" : "border-transparent"}`} style={i === current ? { borderColor: "var(--accent)" } : undefined} onClick={() => { setCurrent(i); setConfirm(false); }} aria-label={`Photo ${i + 1}${i === 0 ? " (couverture)" : ""}`} aria-current={i === current}>
+                <li key={ph._id}><button className={`block overflow-hidden rounded-lg border-2 ${i === current ? "" : "border-transparent"}`} style={i === current ? { borderColor: "var(--accent)" } : undefined} onClick={() => { setCurrent(i); setConfirm(false); }} aria-label={`Photo ${i + 1}${i === 0 ? " (couverture)" : ""}`} aria-current={i === current}>
                   <AuthedImage id={ph._id} alt="" className="size-16 object-cover" />
                 </button></li>
               ))}
@@ -175,7 +174,7 @@ function LinkedDeals({ propertyId, deals }: { propertyId: Id<"properties">; deal
   const [pick, setPick] = useState("");
   const available = (all ?? []).filter((d) => !deals.some((x) => x.dealId === d._id));
   return (
-    <section className="card p-5" aria-labelledby="h-pdeals">
+    <section className="card p-4 sm:p-5" aria-labelledby="h-pdeals">
       <h2 id="h-pdeals" className="section-title">Affaires liées</h2>
       {deals.length === 0 ? <p className="mt-2 text-muted">Ce bien n’est proposé pour aucune affaire.</p> : (
         <ul className="mt-2 divide-y divide-line">
@@ -183,7 +182,7 @@ function LinkedDeals({ propertyId, deals }: { propertyId: Id<"properties">; deal
             <li key={d.linkId} className="flex flex-wrap items-center gap-2 py-2">
               <Link to={`/affaires/${d.dealId}`} className="link flex-1 basis-48">{d.title}</Link>
               <label className="sr-only" htmlFor={`ls-${d.linkId}`}>État pour {d.title}</label>
-              <select id={`ls-${d.linkId}`} className="input min-h-9 w-auto" value={d.state} onChange={(e) => void link({ dealId: d.dealId, propertyId, state: e.target.value as "shortlisted" })}>
+              <select id={`ls-${d.linkId}`} className="input w-auto" value={d.state} onChange={(e) => void link({ dealId: d.dealId, propertyId, state: e.target.value as "shortlisted" })}>
                 {Object.entries(LINK_STATE).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
               <button className="btn btn-sm" onClick={() => void unlink({ linkId: d.linkId })} aria-label={`Retirer le lien avec ${d.title}`}>Retirer</button>
