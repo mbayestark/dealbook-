@@ -7,6 +7,7 @@ import { formatLongDay, isoWeek } from "../shared/format";
 import { actionBucket } from "../shared/rules";
 import { NewDealDialog } from "./components/DealDialogs";
 import { todayKey } from "./lib/dates";
+import { useAutoUpdate } from "./lib/autoUpdate";
 import { api } from "../convex/_generated/api";
 import { Icon } from "./components/icons";
 import { Tour } from "./components/Tour";
@@ -20,6 +21,7 @@ import { SignInPage } from "./pages/SignInPage";
 import { TodayPage } from "./pages/TodayPage";
 
 export function App() {
+  useAutoUpdate();
   return (
     <>
       <AuthLoading><Splash /></AuthLoading>

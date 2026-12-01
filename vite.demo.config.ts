@@ -7,7 +7,7 @@ import { defineConfig } from "vite";
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  define: { "import.meta.env.VITE_CONVEX_URL": JSON.stringify("demo"), "import.meta.env.VITE_DEMO": JSON.stringify("1") },
+  define: { __BUILD_ID__: JSON.stringify("demo"), "import.meta.env.VITE_CONVEX_URL": JSON.stringify("demo"), "import.meta.env.VITE_DEMO": JSON.stringify("1") },
   resolve: { alias: [
     { find: /^convex\/react$/, replacement: here("./demo/convex-react.tsx") },
     { find: /^@convex-dev\/auth\/react$/, replacement: here("./demo/convex-auth-react.tsx") },
