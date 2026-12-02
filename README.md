@@ -21,6 +21,8 @@ Stack: React + Vite + Tailwind · Convex (database, auth, realtime) · Convex Au
   through an authenticated route (`/document` on the Convex site URL); no permanent public URLs.
 - **Email:** daily digest per person (settings in Paramètres, test button, last send status) and one-off reminders,
   sent by a cron every 15 minutes; one claim per person per day prevents double sends.
+- **Mot de passe oublié:** an 8-digit code by email (valid 15 minutes, one use), then a new password; other
+  sessions are signed out. An unknown address gets the same answer and no email.
 - Seed import of the owner's portfolio from a private JSON file (not in git), safe to run twice.
 
 ## Commands
@@ -57,5 +59,4 @@ Convex deployment), syncs `SITE_URL` and `BOOTSTRAP_ADMIN_EMAIL`, then runs `con
    deals nobody has planned yet.
 
 ## Not yet (later phases)
-Matching and "new matching properties" in the digest, Revue hebdo, CSV export (5) · PWA install (6) ·
-password reset by email.
+Matching and "new matching properties" in the digest, Revue hebdo, CSV export (5) · PWA install (6).

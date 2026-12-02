@@ -46,3 +46,24 @@ Si vous n’attendiez pas cette invitation, ignorez ce message.`;
 </td></tr></table></td></tr></table></body></html>`;
   return { subject, text, html };
 }
+
+export function resetCodeEmail(p: { code: string; accent: string }) {
+  const subject = `Votre code Dealbook : ${p.code}`;
+  const text = `Bonjour,
+
+Voici votre code pour choisir un nouveau mot de passe sur Dealbook :
+
+${p.code}
+
+Il est valable 15 minutes. Si vous n’avez rien demandé, ignorez ce message : votre mot de passe actuel reste valable.`;
+  const html = `<!doctype html><html lang="fr"><body style="margin:0;background:#f6f7f5;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#17221d">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border:1px solid #dde4e0;border-radius:12px" cellpadding="0" cellspacing="0">
+<tr><td style="padding:28px">
+<p style="margin:0 0 8px;font-size:20px;font-weight:700">Dealbook</p>
+<p style="margin:0 0 16px;font-size:16px;line-height:1.5">Bonjour,<br><br>Voici votre code pour choisir un nouveau mot de passe :</p>
+<p style="margin:20px 0;font-size:32px;font-weight:700;letter-spacing:6px;color:${esc(p.accent)};font-family:ui-monospace,Menlo,monospace">${esc(p.code)}</p>
+<p style="margin:0;font-size:13px;color:#55635c;line-height:1.5">Il est valable 15 minutes. Si vous n’avez rien demandé, ignorez ce message : votre mot de passe actuel reste valable.</p>
+</td></tr></table></td></tr></table></body></html>`;
+  return { subject, text, html };
+}

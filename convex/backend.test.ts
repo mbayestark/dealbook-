@@ -517,3 +517,50 @@ describe("digest and reminders (phase 4)", () => {
     expect(sent[0].subject).toMatch(/^\[Test\] /);
   });
 });
+
+describe("forgotten password (Convex Auth flows reset / reset-verification)", () => {
+  async function authEnv() {
+    const { generateKeyPair, exportPKCS8, exportJWK } = await import("jose");
+    const keys = await generateKeyPair("RS256", { extractable: true });
+    vi.stubEnv("JWT_PRIVATE_KEY", (await exportPKCS8(keys.privateKey)).trimEnd().replace(/\n/g, " "));
+    vi.stubEnv("JWKS", JSON.stringify({ keys: [{ use: "sig", ...(await exportJWK(keys.publicKey)) }] }));
+    vi.stubEnv("CONVEX_SITE_URL", "https://example.convex.site");
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("MAIL_FROM", "Dealbook <notifications@example.test>");
+  }
+  const sent: { to: string[]; subject: string; text: string }[] = [];
+  const codeOf = () => sent.at(-1)!.text.match(/\b\d{8}\b/)![0];
+  const signIn = (t: ReturnType<typeof convexTest>, params: Record<string, string>) => t.action(api.auth.signIn, { provider: "password", params });
+
+  it("emails an 8-digit code; the code sets a new password; the old one stops working", async () => {
+    await authEnv();
+    sent.length = 0;
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body))); return new Response("{}", { status: 200 }); }));
+    const t = convexTest(schema, modules);
+    await signIn(t, { email: ADMIN, password: "ancien-mot-de-passe", flow: "signUp" });
+
+    await signIn(t, { email: ADMIN, flow: "reset" });
+    expect(sent.at(-1)!.to).toEqual([ADMIN]);
+    expect(sent.at(-1)!.subject).toMatch(/^Votre code Dealbook : \d{8}$/);
+
+    await expect(signIn(t, { email: ADMIN, code: "00000000", newPassword: "nouveau-mot-de-passe", flow: "reset-verification" })).rejects.toThrow();
+    await signIn(t, { email: ADMIN, flow: "reset" });
+    await expect(signIn(t, { email: ADMIN, code: codeOf(), newPassword: "court", flow: "reset-verification" })).rejects.toThrow("10 caractères");
+    await signIn(t, { email: ADMIN, flow: "reset" });
+    const ok = await signIn(t, { email: ADMIN, code: codeOf(), newPassword: "nouveau-mot-de-passe", flow: "reset-verification" });
+    expect(ok.tokens).toBeTruthy();
+
+    expect((await signIn(t, { email: ADMIN, password: "nouveau-mot-de-passe", flow: "signIn" })).tokens).toBeTruthy();
+    await expect(signIn(t, { email: ADMIN, password: "ancien-mot-de-passe", flow: "signIn" })).rejects.toThrow();
+  });
+
+  it("an unknown address gets no email", async () => {
+    await authEnv();
+    sent.length = 0;
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body))); return new Response("{}", { status: 200 }); }));
+    const t = convexTest(schema, modules);
+    await signIn(t, { email: ADMIN, password: "ancien-mot-de-passe", flow: "signUp" });
+    await expect(signIn(t, { email: "inconnu@example.test", flow: "reset" })).rejects.toThrow();
+    expect(sent).toHaveLength(0);
+  });
+});
