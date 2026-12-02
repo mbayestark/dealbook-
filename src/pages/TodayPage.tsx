@@ -43,7 +43,6 @@ export function TodayPage() {
   if (deals === undefined || !me) return <TodaySkeleton />;
   const firstName = (me.member?.displayName ?? "").split(/\s+/)[0];
   const featured = groups.overdue[0] ?? groups.dueToday[0] ?? null;
-  const skip = (list: DealListItem[]) => list.filter((d) => d._id !== featured?._id);
   const row = (d: DealListItem, note?: string) => <DealRow key={d._id} deal={d} today={today} showAssignee={scope === "all"} onLog={() => setLogFor(d)} note={note} />;
   const nothing = groups.overdue.length + groups.dueToday.length + groups.week.length + groups.stale.length === 0;
   const tiles = [
@@ -87,8 +86,8 @@ export function TodayPage() {
             <Empty title="Tout est à jour.">Aucune action en retard, rien pour aujourd’hui ni cette semaine, rien à relancer.</Empty>
           ) : (
             <>
-              <Section id="en-retard" title="En retard" items={skip(groups.overdue).map((d) => row(d))} />
-              <Section id="aujourdhui" title="Aujourd’hui" items={skip(groups.dueToday).map((d) => row(d))} />
+              <Section id="en-retard" title="En retard" items={groups.overdue.map((d) => row(d))} />
+              <Section id="aujourdhui" title="Aujourd’hui" items={groups.dueToday.map((d) => row(d))} />
               <Section id="semaine" title="Cette semaine" items={groups.week.map((d) => row(d))} link={{ to: "/pipeline", label: "Pipeline" }} />
               <Section id="a-relancer" title="À relancer" note={`Sans prochaine date, ou sans activité depuis ${staleDays} jours ou plus.`}
                 items={groups.stale.map((d) => row(d, `touchée ${formatAgo(d.lastTouchedAt, now)}`))} />
