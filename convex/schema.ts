@@ -30,6 +30,16 @@ export default defineSchema({
     .index("by_user", ["userId"])
     .index("by_workspace", ["workspaceId"]),
 
+  // People removed from the workspace: their account is deleted, their name stays on the history they wrote.
+  formerMembers: defineTable({
+    workspaceId: v.id("workspaces"),
+    userId: v.id("users"),
+    displayName: v.string(),
+    email: v.string(),
+    removedAt: v.number(),
+    removedBy: v.id("users"),
+  }).index("by_workspace", ["workspaceId"]),
+
   invites: defineTable({
     workspaceId: v.id("workspaces"),
     email: v.string(), // normalized

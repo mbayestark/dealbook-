@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { getOwned, requireMember, type Member } from "./lib/access";
+import { getOwned, memberNames, requireMember, type Member } from "./lib/access";
 import { createCategory } from "./categories";
 import { interactionKind } from "./schema";
 import { dayKey, isValidDayKey } from "../shared/rules";
@@ -9,10 +9,7 @@ import { dayKey, isValidDayKey } from "../shared/rules";
 const priority = v.union(v.literal("high"), v.literal("normal"), v.literal("low"));
 const waitingOn = v.union(v.literal("us"), v.literal("them"));
 
-async function namesByUser(ctx: QueryCtx, workspaceId: Id<"workspaces">) {
-  const rows = await ctx.db.query("memberships").withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId)).collect();
-  return new Map(rows.map((r) => [r.userId, r.displayName]));
-}
+const namesByUser = memberNames;
 
 async function assertMember(ctx: QueryCtx, m: Member, userId: Id<"users">) {
   const mem = await ctx.db.query("memberships").withIndex("by_user", (q) => q.eq("userId", userId)).first();

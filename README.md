@@ -23,6 +23,11 @@ Stack: React + Vite + Tailwind · Convex (database, auth, realtime) · Convex Au
   sent by a cron every 15 minutes; one claim per person per day prevents double sends.
 - **Mot de passe oublié:** an 8-digit code by email (valid 15 minutes, one use), then a new password; other
   sessions are signed out. An unknown address gets the same answer and no email.
+- **Retirer une personne** (admin, Paramètres → Personnes): their deals go to someone chosen in the dialog; their
+  account, password and sessions are deleted (signed out everywhere at once); their name stays on the history as
+  "ancien membre"; the address can be invited again.
+- **Security headers:** `public/_headers` plus a Content-Security-Policy generated at build time by `vite.config.ts`
+  (only this site and this app's Convex deployment; no inline script; the splash `<style>` allowed by its hash).
 - Seed import of the owner's portfolio from a private JSON file (not in git), safe to run twice.
 
 ## Commands
@@ -54,7 +59,7 @@ Convex deployment), syncs `SITE_URL` and `BOOTSTRAP_ADMIN_EMAIL`, then runs `con
 
 ## First use
 1. The assistant opens the app → "Première connexion" with `BOOTSTRAP_ADMIN_EMAIL` → becomes admin of a new workspace.
-2. Paramètres → Personnes: invite the owner (no email is sent yet; he uses "Première connexion" with that address).
+2. Paramètres → Personnes: invite the owner. He receives an email with a personal link to create his password.
 3. Paramètres → Données initiales: import the portfolio JSON. Run it again after the owner joins to hand him the
    deals nobody has planned yet.
 

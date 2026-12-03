@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { DigestSettingsCard } from "../components/DigestSettingsCard";
-import { ErrorText, Field, PageHeader } from "../components/ui";
+import { Dialog, ErrorText, Field, PageHeader } from "../components/ui";
 import { errorMessage } from "../lib/errors";
 import { formatDay } from "../../shared/format";
 
@@ -74,8 +74,47 @@ function WorkspaceSettings({ ws }: { ws: { name: string; accentColor: string; st
   );
 }
 
+type MemberRow = { userId: Id<"users">; displayName: string; email: string; role: "admin" | "member" };
+
+/** Confirms removing someone: who takes over their deals, and what happens to their account. */
+function RemoveMember({ member, others, defaultHeir, onClose }: { member: MemberRow; others: MemberRow[]; defaultHeir?: Id<"users">; onClose: () => void }) {
+  const remove = useMutation(api.workspace.removeMember);
+  const deals = useQuery(api.deals.list);
+  const [heir, setHeir] = useState<string>(defaultHeir ?? others[0]?.userId ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const count = deals?.filter((d) => d.assignedTo === member.userId).length;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setError(null); setBusy(true);
+    try { await remove({ userId: member.userId, reassignTo: heir as Id<"users"> }); onClose(); } catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog open onClose={onClose} title={`Retirer ${member.displayName}`}>
+      <form onSubmit={submit} className="grid gap-4">
+        <ul className="list-disc space-y-1 pl-5 text-[15px]">
+          <li>{member.displayName} est déconnecté immédiatement, sur tous ses appareils, et son compte est supprimé.</li>
+          <li>Son nom reste sur l’historique (échanges notés, documents), avec la mention « ancien membre ».</li>
+          <li>Vous pourrez l’inviter de nouveau plus tard.</li>
+        </ul>
+        <Field label={count === undefined ? "Ses affaires passent à" : `Ses affaires (${count}) passent à`} htmlFor="rm-heir">
+          <select id="rm-heir" className="input" value={heir} onChange={(e) => setHeir(e.target.value)}>
+            {others.map((o) => <option key={o.userId} value={o.userId}>{o.displayName}</option>)}
+          </select>
+        </Field>
+        <ErrorText>{error}</ErrorText>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className="btn" onClick={onClose}>Annuler</button>
+          <button className="btn border-transparent bg-late text-white hover:bg-[#8f1c13]" disabled={busy || !heir}>{busy ? "Retrait…" : `Retirer ${member.displayName}`}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 function People() {
   const members = useQuery(api.workspace.members) ?? [];
+  const me = useQuery(api.workspace.me);
+  const [removing, setRemoving] = useState<MemberRow | null>(null);
   const invites = useQuery(api.workspace.invites) ?? [];
   const createInvite = useAction(api.invites.create);
   const resend = useAction(api.invites.resend);
@@ -97,7 +136,15 @@ function People() {
   return (
     <Card title="Personnes" id="h-people">
       <ul className="divide-y divide-line">
-        {members.map((m) => <li key={m.userId} className="flex justify-between gap-2 py-2"><span><strong>{m.displayName}</strong> <span className="text-muted">· {m.email}</span></span><span className="text-sm text-muted">{m.role === "admin" ? "Administrateur" : "Membre"}</span></li>)}
+        {members.map((m) => (
+          <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span><strong>{m.displayName}</strong> <span className="break-all text-muted">· {m.email}</span></span>
+            <span className="flex items-center gap-2">
+              <span className="text-sm text-muted">{m.role === "admin" ? "Administrateur" : "Membre"}</span>
+              {me?.userId !== m.userId && <button className="btn btn-sm" onClick={() => setRemoving(m)} aria-label={`Retirer ${m.displayName} de l’espace`}>Retirer</button>}
+            </span>
+          </li>
+        ))}
         {invites.map((i) => (
           <li key={i._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span><strong>{i.displayName}</strong> <span className="text-muted">· {i.email} · invitation en attente{i.emailStatus ? ` (${STATUS[i.emailStatus]})` : ""}{i.expired ? " · lien expiré" : ""}</span></span>
@@ -129,6 +176,7 @@ function People() {
         </div>
       )}
       <ErrorText>{error}</ErrorText>
+      {removing && <RemoveMember member={removing} others={members.filter((m) => m.userId !== removing.userId)} defaultHeir={me?.userId} onClose={() => setRemoving(null)} />}
     </Card>
   );
 }

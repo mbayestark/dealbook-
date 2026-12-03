@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { getOwned, requireMember, type Member } from "./lib/access";
+import { getOwned, memberNames, requireMember, type Member } from "./lib/access";
 import { createCategory } from "./categories";
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
@@ -62,8 +62,7 @@ export const get = query({
     const m = await requireMember(ctx);
     const p = await ctx.db.get(id);
     if (!p || p.workspaceId !== m.workspaceId) return null;
-    const members = await ctx.db.query("memberships").withIndex("by_workspace", (q) => q.eq("workspaceId", m.workspaceId)).collect();
-    const names = new Map(members.map((x) => [x.userId, x.displayName]));
+    const names = await memberNames(ctx, m.workspaceId);
     const photos = (await ctx.db.query("photos").withIndex("by_property", (q) => q.eq("propertyId", id)).collect()).sort((a, b) => a.order - b.order);
     const links = await ctx.db.query("dealProperties").withIndex("by_property", (q) => q.eq("propertyId", id)).collect();
     const deals = (await Promise.all(links.map(async (l) => ({ link: l, deal: await ctx.db.get(l.dealId) })))).filter((x) => x.deal);

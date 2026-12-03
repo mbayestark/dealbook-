@@ -31,3 +31,15 @@ export async function getOwned<T extends "deals" | "contacts" | "categories" | "
   if (!doc || doc.workspaceId !== member.workspaceId) throw new ConvexError("Introuvable");
   return doc;
 }
+
+/** Display names for everyone who ever worked in the workspace, for history ("créé par", "noté par"). */
+export async function memberNames(ctx: QueryCtx, workspaceId: Id<"workspaces">): Promise<Map<Id<"users">, string>> {
+  const [current, former] = await Promise.all([
+    ctx.db.query("memberships").withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId)).collect(),
+    ctx.db.query("formerMembers").withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId)).collect(),
+  ]);
+  return new Map<Id<"users">, string>([
+    ...former.map((f) => [f.userId, `${f.displayName} (ancien membre)`] as const),
+    ...current.map((r) => [r.userId, r.displayName] as const),
+  ]);
+}

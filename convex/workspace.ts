@@ -88,3 +88,41 @@ export const revokeInvite = mutation({
     await ctx.db.delete(inviteId);
   },
 });
+
+/**
+ * Removes someone from the workspace (admin). Their deals go to `reassignTo`; their account, password and
+ * sessions are deleted, so they are signed out everywhere at once; their name stays on what they wrote.
+ * The address can be invited again later. Cannot be undone.
+ */
+export const removeMember = mutation({
+  args: { userId: v.id("users"), reassignTo: v.id("users") },
+  handler: async (ctx, { userId, reassignTo }) => {
+    const m = await requireAdmin(ctx);
+    if (userId === m.userId) throw new ConvexError("Vous ne pouvez pas vous retirer vous-même");
+    const target = await ctx.db.query("memberships").withIndex("by_user", (q) => q.eq("userId", userId)).first();
+    if (!target || target.workspaceId !== m.workspaceId) throw new ConvexError("Introuvable");
+    const heir = await ctx.db.query("memberships").withIndex("by_user", (q) => q.eq("userId", reassignTo)).first();
+    if (reassignTo === userId || !heir || heir.workspaceId !== m.workspaceId) throw new ConvexError("Choisissez une autre personne de l’espace pour reprendre ses affaires");
+
+    const user = await ctx.db.get(userId);
+    const deals = await ctx.db.query("deals").withIndex("by_workspace", (q) => q.eq("workspaceId", m.workspaceId)).collect();
+    for (const d of deals.filter((x) => x.assignedTo === userId)) await ctx.db.patch(d._id, { assignedTo: reassignTo });
+
+    await ctx.db.insert("formerMembers", { workspaceId: m.workspaceId, userId, displayName: target.displayName, email: user?.email ?? "", removedAt: Date.now(), removedBy: m.userId });
+    await ctx.db.delete(target._id);
+
+    // Sign-in: sessions and refresh tokens (signed out everywhere), password account and pending codes.
+    for (const s of await ctx.db.query("authSessions").withIndex("userId", (q) => q.eq("userId", userId)).collect()) {
+      for (const r of await ctx.db.query("authRefreshTokens").withIndex("sessionId", (q) => q.eq("sessionId", s._id)).collect()) await ctx.db.delete(r._id);
+      for (const r of await ctx.db.query("authVerifiers").filter((q) => q.eq(q.field("sessionId"), s._id)).collect()) await ctx.db.delete(r._id);
+      await ctx.db.delete(s._id);
+    }
+    for (const a of await ctx.db.query("authAccounts").withIndex("userIdAndProvider", (q) => q.eq("userId", userId)).collect()) {
+      for (const c of await ctx.db.query("authVerificationCodes").withIndex("accountId", (q) => q.eq("accountId", a._id)).collect()) await ctx.db.delete(c._id);
+      await ctx.db.delete(a._id);
+    }
+    for (const s of await ctx.db.query("digestSettings").withIndex("by_user", (q) => q.eq("userId", userId)).collect()) await ctx.db.delete(s._id);
+    for (const l of await ctx.db.query("digestLog").withIndex("by_user_day", (q) => q.eq("userId", userId)).collect()) await ctx.db.delete(l._id);
+    if (user) await ctx.db.delete(userId);
+  },
+});

@@ -613,3 +613,47 @@ describe("forgotten password (Convex Auth flows reset / reset-verification)", ()
     expect(sent).toHaveLength(0);
   });
 });
+
+describe("removing a member (admin)", () => {
+  async function withSession(t: ReturnType<typeof convexTest>, userId: Id<"users">, email: string) {
+    await t.run(async (ctx) => {
+      await ctx.db.insert("authAccounts", { userId, provider: "password", providerAccountId: email, secret: "hash" });
+      const sessionId = await ctx.db.insert("authSessions", { userId, expirationTime: Date.now() + 3_600_000 });
+      await ctx.db.insert("authRefreshTokens", { sessionId, expirationTime: Date.now() + 3_600_000 });
+    });
+  }
+
+  it("hands their deals to someone else, signs them out everywhere and keeps their name on the history", async () => {
+    const { t, admin, owner } = await setup();
+    await withSession(t, owner.userId, OWNER);
+    const deal = await owner.as.mutation(api.deals.create, { title: "Affaire du membre" });
+    await owner.as.mutation(api.deals.logInteraction, { dealId: deal, date: "2026-12-01", kind: "call", summary: "Appel", nextAction: "Rappeler", nextActionDate: "2026-12-04" });
+
+    await admin.as.mutation(api.workspace.removeMember, { userId: owner.userId, reassignTo: admin.userId });
+
+    const d = await admin.as.query(api.deals.get, { id: deal });
+    expect(d?.deal.assignedTo).toBe(admin.userId);
+    expect(d?.assigneeName).toBe("Administrateur");
+    expect(d?.interactions[0].authorName).toBe("Le propriétaire (ancien membre)");
+    expect((await admin.as.query(api.workspace.members, {})).map((m) => m.userId)).toEqual([admin.userId]);
+    // Immediately locked out, with no session or password left.
+    await expect(owner.as.query(api.deals.list, {})).rejects.toThrow();
+    await t.run(async (ctx) => {
+      expect(await ctx.db.query("authSessions").collect()).toHaveLength(0);
+      expect(await ctx.db.query("authRefreshTokens").collect()).toHaveLength(0);
+      expect(await ctx.db.query("authAccounts").collect()).toHaveLength(0);
+      expect(await ctx.db.get(owner.userId)).toBeNull();
+    });
+    // The address can be invited again later.
+    await admin.as.action(api.invites.create, { email: OWNER, displayName: "Le propriétaire", role: "member" });
+  });
+
+  it("refuses: non-admins, removing yourself, handing deals to a non-member", async () => {
+    const { t, admin, owner } = await setup();
+    await expect(owner.as.mutation(api.workspace.removeMember, { userId: admin.userId, reassignTo: owner.userId })).rejects.toThrow("administrateur");
+    await expect(admin.as.mutation(api.workspace.removeMember, { userId: admin.userId, reassignTo: owner.userId })).rejects.toThrow("vous-même");
+    await expect(admin.as.mutation(api.workspace.removeMember, { userId: owner.userId, reassignTo: owner.userId })).rejects.toThrow("autre personne");
+    const stranger = await t.run((ctx) => ctx.db.insert("users", { email: "x@example.test" }));
+    await expect(admin.as.mutation(api.workspace.removeMember, { userId: stranger, reassignTo: admin.userId })).rejects.toThrow("Introuvable");
+  });
+});

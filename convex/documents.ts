@@ -2,7 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { requireMember, type Member } from "./lib/access";
+import { memberNames, requireMember, type Member } from "./lib/access";
 import { MAX_DOCUMENT_BYTES, documentType } from "../shared/documents";
 
 // Files uploaded into the app (contracts, land titles, scans), attached to a deal or a property.
@@ -72,8 +72,7 @@ export const list = query({
     const docs = t.kind === "deal"
       ? await ctx.db.query("documents").withIndex("by_deal", (q) => q.eq("dealId", t.id)).collect()
       : await ctx.db.query("documents").withIndex("by_property", (q) => q.eq("propertyId", t.id)).collect();
-    const members = await ctx.db.query("memberships").withIndex("by_workspace", (q) => q.eq("workspaceId", m.workspaceId)).collect();
-    const names = new Map(members.map((x) => [x.userId, x.displayName]));
+    const names = await memberNames(ctx, m.workspaceId);
     return docs
       .sort((a, b) => b.uploadedAt - a.uploadedAt)
       .map((d) => ({ _id: d._id, name: d.name, contentType: d.contentType, size: d.size, uploadedAt: d.uploadedAt, uploadedByName: names.get(d.uploadedBy) ?? "?" }));
