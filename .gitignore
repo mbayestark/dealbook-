@@ -7,3 +7,4 @@ dist/
 # Real seed data never goes in git (see README).
 seed/
 *.seed.json
+*.tsbuildinfo
