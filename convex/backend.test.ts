@@ -504,6 +504,16 @@ describe("digest and reminders (phase 4)", () => {
     expect(sent.filter((m) => m.subject.startsWith("Rappel"))).toHaveLength(1);
   });
 
+  it("the admin sees each person's morning email: address used, settings and last send", async () => {
+    const { t, admin, owner } = await setup();
+    await owner.as.mutation(api.digest.updateMySettings, { enabled: true, sendTime: "08:15", days: "weekdays", email: "Perso@Example.test", sections: { due: true, overdue: true, stale: true }, staleDays: null });
+    await t.run(async (ctx) => { await ctx.db.insert("digestLog", { userId: owner.userId, day: "2026-12-03", status: "failed", error: "Resend 422", at: 1 }); await ctx.db.insert("digestLog", { userId: owner.userId, day: "2026-12-02", status: "sent", at: 0 }); });
+    const rows = await admin.as.query(api.digest.overview, {});
+    const o = rows.find((r) => r.userId === owner.userId)!;
+    expect(o).toMatchObject({ displayName: "Le propriétaire", to: "perso@example.test", accountEmail: OWNER, enabled: true, sendTime: "08:15", days: "weekdays", last: { day: "2026-12-03", status: "failed", error: "Resend 422" } });
+    expect(rows.find((r) => r.userId === admin.userId)).toMatchObject({ to: ADMIN, enabled: true, sendTime: "07:30", last: null });
+    await expect(owner.as.query(api.digest.overview, {})).rejects.toThrow("administrateur");
+  });
   it("a reminder in the past is refused", async () => {
     const { owner, today } = await world();
     await expect(owner.as.mutation(api.deals.setNextAction, { id: today, nextAction: "a", nextActionDate: "2026-12-01", reminderAt: Date.parse("2026-11-01T10:00:00Z") })).rejects.toThrow("futur");

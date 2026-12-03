@@ -18,6 +18,10 @@ const table: Record<string, (args: any) => unknown> = {
   "properties:forDeal": () => F.forDeal,
   "documents:list": () => F.documents,
   "digest:mySettings": () => F.digest,
+  "digest:overview": () => [
+    { userId: "u2", displayName: "Ibrahima Fall", accountEmail: "assistant@exemple.sn", to: "assistant@exemple.sn", enabled: true, sendTime: "07:30", days: "every", last: { day: new Date().toISOString().slice(0, 10), status: "sent", error: null, at: Date.now() - 3600e3 } },
+    { userId: "u1", displayName: "Amadou Fall", accountEmail: "proprietaire@exemple.sn", to: "amadou.perso@exemple.sn", enabled: true, sendTime: "07:30", days: "weekdays", last: { day: new Date().toISOString().slice(0, 10), status: "failed", error: "Resend 422: adresse invalide", at: Date.now() - 3600e3 } },
+  ],
 };
 
 export function useQuery(fn: any, args?: any) {

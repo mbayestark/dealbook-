@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery, mutation, query, action, type QueryCtx } from "./_generated/server";
-import { requireMember } from "./lib/access";
+import { requireAdmin, requireMember } from "./lib/access";
 import { sendEmail } from "./lib/email";
 import { digestEmail, reminderEmail, type DigestContent } from "./lib/digestEmail";
 import { DEFAULT_DIGEST, digestDue, isValidTime, type DigestSettings } from "../shared/digest";
@@ -43,6 +43,25 @@ export const updateMySettings = mutation({
     const value = { ...a, email };
     if (row) await ctx.db.patch(row._id, value);
     else await ctx.db.insert("digestSettings", { userId: m.userId, ...value });
+  },
+});
+
+/** Admin: each person's morning email (address actually used, settings, last send) to check deliveries without the dashboards. */
+export const overview = query({
+  args: {},
+  handler: async (ctx) => {
+    const m = await requireAdmin(ctx);
+    const rows = await ctx.db.query("memberships").withIndex("by_workspace", (q) => q.eq("workspaceId", m.workspaceId)).collect();
+    return Promise.all(rows.map(async (r) => {
+      const s = await settingsFor(ctx, r.userId);
+      const accountEmail = (await ctx.db.get(r.userId))?.email ?? "";
+      const last = await ctx.db.query("digestLog").withIndex("by_user_day", (q) => q.eq("userId", r.userId)).order("desc").first();
+      return {
+        userId: r.userId, displayName: r.displayName, accountEmail, to: s.email || accountEmail,
+        enabled: s.enabled, sendTime: s.sendTime, days: s.days,
+        last: last ? { day: last.day, status: last.status, error: last.error ?? null, at: last.at } : null,
+      };
+    }));
   },
 });
 

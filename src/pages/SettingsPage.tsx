@@ -7,6 +7,7 @@ import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { DigestSettingsCard } from "../components/DigestSettingsCard";
 import { ErrorText, Field, PageHeader } from "../components/ui";
 import { errorMessage } from "../lib/errors";
+import { formatDay } from "../../shared/format";
 
 const LISTS = [
   ["dealType", "Types d’affaires"],
@@ -27,6 +28,7 @@ export function SettingsPage() {
       <DigestSettingsCard />
       {admin && <WorkspaceSettings ws={me.workspace} />}
       {admin && <People />}
+      {admin && <MorningEmails />}
       <Categories admin={admin} />
       {admin && <SeedImport />}
       {!admin && <p className="text-sm text-muted">Les autres réglages sont réservés à l’administrateur de l’espace.</p>}
@@ -207,6 +209,46 @@ function SeedImport() {
       <input id="seed-file" type="file" accept="application/json,.json" className="input pt-2" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
       {result && <p role="status" className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900">{result}</p>}
       <ErrorText>{error}</ErrorText>
+    </Card>
+  );
+}
+
+const SEND_STATUS: Record<string, [string, string]> = {
+  sent: ["Envoyé", "bg-[#e3f1ee] text-deep"],
+  empty: ["Rien à signaler, pas d’e-mail", "bg-paper text-[#34423b]"],
+  failed: ["Échec", "bg-[#fdecea] text-late"],
+  sending: ["Bloqué pendant l’envoi", "bg-[#fdecea] text-late"],
+};
+
+/** Admin: who gets the morning email, at which address, and how the last send went. */
+function MorningEmails() {
+  const rows = useQuery(api.digest.overview);
+  return (
+    <Card title="Résumés du matin" id="h-morning">
+      {!rows ? <div className="skeleton h-16 w-full" /> : (
+        <ul className="divide-y divide-line">
+          {rows.map((r) => {
+            const st = r.last && SEND_STATUS[r.last.status];
+            return (
+              <li key={r.userId} className="space-y-1 py-3 first:pt-0 last:pb-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong>{r.displayName}</strong>
+                  <span className="text-[13px] text-muted">{r.enabled ? `${r.sendTime.replace(":", " h ")} · ${r.days === "every" ? "tous les jours" : "en semaine"}` : "Résumé désactivé"}</span>
+                </div>
+                <p className="text-[13.5px] text-muted">Envoyé à <span className="break-all">{r.to}</span>{r.to !== r.accountEmail && <> (adresse choisie dans ses réglages ; compte : <span className="break-all">{r.accountEmail}</span>)</>}</p>
+                {r.last && st ? (
+                  <p className="flex flex-wrap items-center gap-2 text-[13.5px]">
+                    <span className="text-muted">Dernier : {formatDay(r.last.day)} à {new Date(r.last.at).toISOString().slice(11, 16).replace(":", " h ")}</span>
+                    <span className={`rounded-full px-2.5 py-1 text-[12px] leading-none font-bold ${st[1]}`}>{st[0]}</span>
+                    {r.last.error && <span className="text-late">{r.last.error}</span>}
+                  </p>
+                ) : <p className="text-[13.5px] text-muted">Aucun envoi pour l’instant.</p>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="mt-3 text-[13px] text-muted">« Envoyé » veut dire que le service d’e-mail l’a accepté. S’il n’est pas arrivé, regardez dans les indésirables ou l’onglet Promotions, et ajoutez l’expéditeur à vos contacts.</p>
     </Card>
   );
 }
