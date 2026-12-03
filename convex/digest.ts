@@ -88,6 +88,11 @@ export const contentFor = internalQuery({
 });
 
 /** Everyone whose digest is due now. */
+/** A "sending" row older than this means the run crashed mid-send: the next run may take it over. */
+const STUCK_MS = 15 * 60 * 1000;
+/** A reminder that still cannot be sent after this long is dropped rather than sent late. */
+const REMINDER_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 export const dueUsers = internalQuery({
   args: { now: v.number() },
   handler: async (ctx, { now }) => {
@@ -95,7 +100,8 @@ export const dueUsers = internalQuery({
     const out: Id<"users">[] = [];
     for (const m of await ctx.db.query("memberships").collect()) {
       const logged = await ctx.db.query("digestLog").withIndex("by_user_day", (q) => q.eq("userId", m.userId).eq("day", day)).first();
-      if (digestDue(await settingsFor(ctx, m.userId), now, !!logged)) out.push(m.userId);
+      const done = !!logged && !(logged.status === "sending" && now - logged.at >= STUCK_MS);
+      if (digestDue(await settingsFor(ctx, m.userId), now, done)) out.push(m.userId);
     }
     return out;
   },
@@ -105,7 +111,12 @@ export const dueUsers = internalQuery({
 export const claim = internalMutation({
   args: { userId: v.id("users"), day: v.string() },
   handler: async (ctx, { userId, day }) => {
-    if (await ctx.db.query("digestLog").withIndex("by_user_day", (q) => q.eq("userId", userId).eq("day", day)).first()) return false;
+    const row = await ctx.db.query("digestLog").withIndex("by_user_day", (q) => q.eq("userId", userId).eq("day", day)).first();
+    if (row) {
+      if (row.status !== "sending" || Date.now() - row.at < STUCK_MS) return false;
+      await ctx.db.patch(row._id, { at: Date.now() });
+      return true;
+    }
     await ctx.db.insert("digestLog", { userId, day, status: "sending", at: Date.now() });
     return true;
   },
@@ -122,7 +133,7 @@ export const finish = internalMutation({
 export const dueReminders = internalQuery({
   args: { now: v.number() },
   handler: async (ctx, { now }) => {
-    const rows = await ctx.db.query("deals").withIndex("by_reminder", (q) => q.gt("reminderAt", 0).lte("reminderAt", now)).collect();
+    const rows = await ctx.db.query("deals").withIndex("by_reminder", (q) => q.gt("reminderAt", now - REMINDER_MAX_AGE_MS).lte("reminderAt", now)).collect();
     const out = [];
     for (const d of rows.filter((x) => x.reminderSentAt === undefined)) {
       const m = await ctx.db.query("memberships").withIndex("by_user", (q) => q.eq("userId", d.assignedTo)).first();
@@ -147,6 +158,15 @@ export const claimReminder = internalMutation({
   },
 });
 
+/** Undoes claimReminder after a failed send, so the next run tries again (only if it is still the same reminder). */
+export const releaseReminder = internalMutation({
+  args: { dealId: v.id("deals"), reminderAt: v.number() },
+  handler: async (ctx, { dealId, reminderAt }) => {
+    const d = await ctx.db.get(dealId);
+    if (d && d.reminderAt === reminderAt) await ctx.db.patch(dealId, { reminderSentAt: undefined });
+  },
+});
+
 function siteUrl() {
   return (process.env.SITE_URL ?? "").replace(/\/+$/, "");
 }
@@ -159,15 +179,21 @@ export const run = internalAction({
     const day = dayKey(now);
     for (const userId of await ctx.runQuery(internal.digest.dueUsers, { now })) {
       if (!(await ctx.runMutation(internal.digest.claim, { userId, day }))) continue;
-      const c = await ctx.runQuery(internal.digest.contentFor, { userId, now });
-      if (!c || !c.to) { await ctx.runMutation(internal.digest.finish, { userId, day, status: "failed", error: "Aucune adresse e-mail" }); continue; }
-      if (c.due.length + c.overdue.length + c.stale.length === 0) { await ctx.runMutation(internal.digest.finish, { userId, day, status: "empty" }); continue; }
-      const r = await sendEmail({ to: c.to, ...digestEmail(c, siteUrl()) });
-      await ctx.runMutation(internal.digest.finish, { userId, day, status: r.status === "sent" ? "sent" : "failed", error: r.status === "failed" ? r.error : r.status === "not_configured" ? "E-mail non configuré" : undefined });
+      // One person's error must not block the others, nor leave their row stuck in "sending".
+      try {
+        const c = await ctx.runQuery(internal.digest.contentFor, { userId, now });
+        if (!c || !c.to) { await ctx.runMutation(internal.digest.finish, { userId, day, status: "failed", error: "Aucune adresse e-mail" }); continue; }
+        if (c.due.length + c.overdue.length + c.stale.length === 0) { await ctx.runMutation(internal.digest.finish, { userId, day, status: "empty" }); continue; }
+        const r = await sendEmail({ to: c.to, ...digestEmail(c, siteUrl()) });
+        await ctx.runMutation(internal.digest.finish, { userId, day, status: r.status === "sent" ? "sent" : "failed", error: r.status === "failed" ? r.error : r.status === "not_configured" ? "E-mail non configuré" : undefined });
+      } catch (e) {
+        await ctx.runMutation(internal.digest.finish, { userId, day, status: "failed", error: (e instanceof Error ? e.message : String(e)).slice(0, 300) });
+      }
     }
     for (const rem of await ctx.runQuery(internal.digest.dueReminders, { now })) {
       if (!(await ctx.runMutation(internal.digest.claimReminder, { dealId: rem.dealId, reminderAt: rem.reminderAt }))) continue;
-      await sendEmail({ to: rem.to, ...reminderEmail(rem, siteUrl()) });
+      const r = await sendEmail({ to: rem.to, ...reminderEmail(rem, siteUrl()) });
+      if (r.status !== "sent") await ctx.runMutation(internal.digest.releaseReminder, { dealId: rem.dealId, reminderAt: rem.reminderAt });
     }
   },
 });

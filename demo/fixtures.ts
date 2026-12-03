@@ -13,10 +13,10 @@ export const categories = [
 const stage = (id: string) => categories.find((c) => c._id === id)!;
 const deal = (id: string, title: string, stageId: string, typeId: string | null, nextAction: string | null, nextActionDate: string | null, assignedTo: string, touched: number, extra: Record<string, unknown> = {}) => ({
   _id: id, title, priority: "normal", estimatedValue: null, nextAction, nextActionDate, waitingOn: "us", lastTouchedAt: ago(touched), stageId, stageName: stage(stageId).name, stageColor: stage(stageId).color, stageFlag: stage(stageId).flag,
-  typeName: typeId ? categories.find((c) => c._id === typeId)!.name : null, assignedTo, assigneeName: assignedTo === "u1" ? "Amadou Fall" : "Ibrahima Fall", contactNames: [], ...extra,
+  typeName: typeId ? categories.find((c) => c._id === typeId)!.name : null, assignedTo, assigneeName: assignedTo === "u1" ? "Amadou Fall" : "Ibrahima Fall", ...extra,
 });
 export const deals = [
-  deal("d1", "Protocole d’accord avec un banquier d’affaires pour une levée de fonds régionale", "s3", "t1", "Relancer pour la signature du protocole", day(-3), "u1", 6, { estimatedValue: 250000000, contactNames: ["M. Banquier"] }),
+  deal("d1", "Protocole d’accord avec un banquier d’affaires pour une levée de fonds régionale", "s3", "t1", "Relancer pour la signature du protocole", day(-3), "u1", 6, { estimatedValue: 250000000 }),
   deal("d2", "Recherche d’un site industriel de 5 ha près de Diamniadio", "s2", "t3", "Visiter le terrain avec le client", day(0), "u1", 2),
   deal("d3", "Trouver un acquéreur pour un hôtel en difficulté", "s4", "t4", "Envoyer le dossier à l’investisseur", day(0), "u2", 1, { waitingOn: "them" }),
   deal("d4", "Rencontre avec un ingénieur pour un logiciel de gestion hospitalière", "s1", "t2", null, null, "u1", 20),

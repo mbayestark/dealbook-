@@ -103,7 +103,7 @@ function People() {
             <span><strong>{i.displayName}</strong> <span className="text-muted">· {i.email} · invitation en attente{i.emailStatus ? ` (${STATUS[i.emailStatus]})` : ""}{i.expired ? " · lien expiré" : ""}</span></span>
             <span className="flex gap-2">
               <button className="btn btn-sm" disabled={busy} onClick={() => void run(i.email, () => resend({ inviteId: i._id }))}>Renvoyer</button>
-              <button className="btn btn-sm" onClick={() => void revoke({ inviteId: i._id })}>Annuler l’invitation</button>
+              <button className="btn btn-sm" onClick={() => { setError(null); void revoke({ inviteId: i._id }).catch((err: unknown) => setError(errorMessage(err))); }}>Annuler l’invitation</button>
             </span>
           </li>
         ))}

@@ -236,7 +236,7 @@ describe("seed import", () => {
     expect(list).toHaveLength(3);
     expect(list.find((d) => d.title === "Sans type pour l’instant")?.typeName).toBeNull();
     const d1 = list.find((d) => d.title === "Titre exact , avec faute")!;
-    expect(d1).toMatchObject({ stageName: "Idée", nextActionDate: null, assigneeName: "Le propriétaire", contactNames: ["Contact Un"] });
+    expect(d1).toMatchObject({ stageName: "Idée", nextActionDate: null, assigneeName: "Le propriétaire" });
     const d2 = await owner.as.query(api.deals.get, { id: list.find((d) => d.title === "Recherche site")!._id as Id<"deals"> });
     expect(d2?.deal.criteria.zones).toEqual(["Diamniadio"]);
   });
@@ -502,6 +502,45 @@ describe("digest and reminders (phase 4)", () => {
     at("2026-12-02T09:30:00Z");
     await t.action(internal.digest.run, {});
     expect(sent.filter((m) => m.subject.startsWith("Rappel"))).toHaveLength(1);
+  });
+
+  it("a digest stuck in 'sending' (the run crashed) is retried after 15 minutes, not before", async () => {
+    const { t, admin, owner } = await world();
+    const sent = mail();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("digestLog", { userId: owner.userId, day: "2026-12-01", status: "sending", at: Date.parse("2026-12-01T07:00:00Z") });
+      await ctx.db.insert("digestLog", { userId: admin.userId, day: "2026-12-01", status: "sending", at: Date.parse("2026-12-01T07:25:00Z") });
+    });
+    at("2026-12-01T07:30:00Z");
+    await t.action(internal.digest.run, {});
+    expect(sent.map((m) => m.to[0])).toEqual([OWNER]);
+    const s = await owner.as.query(api.digest.mySettings, {});
+    expect(s.lastLog).toMatchObject({ day: "2026-12-01", status: "sent" });
+  });
+
+  it("a reminder whose email fails is not lost: retried on the next run, dropped after 24 hours", async () => {
+    const { t, owner, today, overdue } = await world();
+    await owner.as.mutation(api.digest.updateMySettings, { enabled: false, sendTime: "07:30", days: "every", email: "", sections: { due: true, overdue: true, stale: true }, staleDays: null });
+    await owner.as.mutation(api.deals.setNextAction, { id: today, nextAction: "Appeler M. Caetano", nextActionDate: "2026-12-01", reminderAt: Date.parse("2026-12-01T10:00:00Z") });
+    await owner.as.mutation(api.deals.setNextAction, { id: overdue, nextAction: "Relancer", nextActionDate: "2026-12-01", reminderAt: Date.parse("2026-12-01T11:00:00Z") });
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("MAIL_FROM", "Dealbook <n@dealbook.test>");
+    vi.stubGlobal("fetch", async () => new Response("down", { status: 500 }));
+    at("2026-12-01T10:00:00Z");
+    await t.action(internal.digest.run, {});
+    expect((await t.run((ctx) => ctx.db.get(today)))?.reminderSentAt).toBeUndefined();
+    const sent = mail();
+    at("2026-12-01T10:15:00Z");
+    await t.action(internal.digest.run, {});
+    expect(sent.map((m) => m.subject)).toEqual(["Rappel : Appeler M. Caetano"]);
+    // The second reminder fails until more than a day has passed: then it is dropped, not sent late.
+    vi.stubGlobal("fetch", async () => new Response("down", { status: 500 }));
+    at("2026-12-01T11:00:00Z");
+    await t.action(internal.digest.run, {});
+    const later = mail();
+    at("2026-12-02T11:15:00Z");
+    await t.action(internal.digest.run, {});
+    expect(later.filter((m) => m.subject.startsWith("Rappel"))).toHaveLength(0);
   });
 
   it("the admin sees each person's morning email: address used, settings and last send", async () => {

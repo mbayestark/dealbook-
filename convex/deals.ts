@@ -36,31 +36,27 @@ export const list = query({
       namesByUser(ctx, m.workspaceId),
     ]);
     const cat = new Map(cats.map((c) => [c._id, c]));
-    return Promise.all(
-      deals.map(async (d) => {
-        const links = await ctx.db.query("dealContacts").withIndex("by_deal", (q) => q.eq("dealId", d._id)).collect();
-        const contacts = (await Promise.all(links.map((l) => ctx.db.get(l.contactId)))).filter((c): c is Doc<"contacts"> => !!c);
-        const stage = cat.get(d.stageId);
-        return {
-          _id: d._id,
-          title: d.title,
-          priority: d.priority,
-          estimatedValue: d.estimatedValue ?? null,
-          nextAction: d.nextAction ?? null,
-          nextActionDate: d.nextActionDate ?? null,
-          waitingOn: d.waitingOn,
-          lastTouchedAt: d.lastTouchedAt,
-          stageId: d.stageId,
-          stageName: stage?.name ?? "?",
-          stageColor: stage?.color ?? "#64748b",
-          stageFlag: stage?.flag ?? "open",
-          typeName: d.typeId ? (cat.get(d.typeId)?.name ?? null) : null,
-          assignedTo: d.assignedTo,
-          assigneeName: names.get(d.assignedTo) ?? "?",
-          contactNames: contacts.map((c) => c.name),
-        };
-      }),
-    );
+    // No per-deal lookups here: this list is loaded on every screen.
+    return deals.map((d) => {
+      const stage = cat.get(d.stageId);
+      return {
+        _id: d._id,
+        title: d.title,
+        priority: d.priority,
+        estimatedValue: d.estimatedValue ?? null,
+        nextAction: d.nextAction ?? null,
+        nextActionDate: d.nextActionDate ?? null,
+        waitingOn: d.waitingOn,
+        lastTouchedAt: d.lastTouchedAt,
+        stageId: d.stageId,
+        stageName: stage?.name ?? "?",
+        stageColor: stage?.color ?? "#64748b",
+        stageFlag: stage?.flag ?? "open",
+        typeName: d.typeId ? (cat.get(d.typeId)?.name ?? null) : null,
+        assignedTo: d.assignedTo,
+        assigneeName: names.get(d.assignedTo) ?? "?",
+      };
+    });
   },
 });
 

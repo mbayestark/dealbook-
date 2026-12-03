@@ -73,8 +73,8 @@ export function TodayPage() {
             {tiles.map(([id, label, n, icon, tone, sub]) => (
               <a key={id} href={`#${id}`} className="card flex flex-col gap-1.5 p-3 transition-colors hover:border-[#c5d1ca] sm:p-4">
                 <span className="flex items-center justify-between gap-2">
-                  <span className={`font-display text-[28px] leading-none font-extrabold ${n === 0 ? "text-[#9aa7a0]" : tone === "late" ? "text-late" : tone === "stale" ? "text-amber" : "text-deep"}`}>{n}</span>
-                  <Icon name={icon} className={`size-5 shrink-0 ${n === 0 ? "text-[#9aa7a0]" : tone === "late" ? "text-late" : tone === "stale" ? "text-amber" : "text-[var(--accent)]"}`} />
+                  <span className={`font-display text-[28px] leading-none font-extrabold ${n === 0 ? "text-[#6b7a72]" : tone === "late" ? "text-late" : tone === "stale" ? "text-amber" : "text-deep"}`}>{n}</span>
+                  <Icon name={icon} className={`size-5 shrink-0 ${n === 0 ? "text-[#6b7a72]" : tone === "late" ? "text-late" : tone === "stale" ? "text-amber" : "text-[var(--accent)]"}`} />
                 </span>
                 <span className="text-[13px] leading-tight font-semibold">{label}</span>
                 <span className="hidden text-[12.5px] leading-tight text-muted sm:block">{sub}</span>

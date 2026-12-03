@@ -7,6 +7,8 @@ import { formatFCFA } from "../../shared/format";
 import { LINK_STATE } from "../pages/PropertyPage";
 import { Icon } from "./icons";
 import { propertyLabel } from "../pages/PropertiesPage";
+import { useErrorGuard } from "../lib/errors";
+import { ErrorText } from "./ui";
 
 /** Properties proposed for a deal (shortlisted / rejected; automatic suggestions arrive with matching). */
 export function DealPropertiesCard({ dealId }: { dealId: Id<"deals"> }) {
@@ -15,6 +17,7 @@ export function DealPropertiesCard({ dealId }: { dealId: Id<"deals"> }) {
   const link = useMutation(api.properties.linkToDeal);
   const unlink = useMutation(api.properties.unlinkFromDeal);
   const [pick, setPick] = useState("");
+  const { error, guard } = useErrorGuard();
   if (!linked || !all) return null;
   const available = all.filter((p) => !linked.some((l) => l.propertyId === p._id));
   return (
@@ -29,21 +32,22 @@ export function DealPropertiesCard({ dealId }: { dealId: Id<"deals"> }) {
                 <p className="text-xs text-muted">{[l.area, l.city].filter(Boolean).join(", ")}{l.askingPrice !== null && ` · ${formatFCFA(l.askingPrice)}`}</p>
               </div>
               <label className="sr-only" htmlFor={`dl-${l.linkId}`}>État de {propertyLabel(l)}</label>
-              <select id={`dl-${l.linkId}`} className="input w-auto" value={l.state} onChange={(e) => void link({ dealId, propertyId: l.propertyId, state: e.target.value as "shortlisted" })}>
+              <select id={`dl-${l.linkId}`} className="input w-auto" value={l.state} onChange={(e) => guard(link({ dealId, propertyId: l.propertyId, state: e.target.value as "shortlisted" }))}>
                 {Object.entries(LINK_STATE).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
               </select>
-              <button className="btn-icon" onClick={() => void unlink({ linkId: l.linkId })} aria-label={`Retirer ${propertyLabel(l)}`} title="Retirer"><Icon name="x" className="size-[18px]" /></button>
+              <button className="btn-icon" onClick={() => guard(unlink({ linkId: l.linkId }))} aria-label={`Retirer ${propertyLabel(l)}`} title="Retirer"><Icon name="x" className="size-[18px]" /></button>
             </li>
           ))}
         </ul>
       )}
       {available.length > 0 && (
-        <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (pick) void link({ dealId, propertyId: pick as Id<"properties">, state: "shortlisted" }).then(() => setPick("")); }}>
+        <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (pick) guard(link({ dealId, propertyId: pick as Id<"properties">, state: "shortlisted" }), () => setPick("")); }}>
           <label htmlFor="dp-pick" className="sr-only">Proposer un bien</label>
           <select id="dp-pick" className="input" value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Proposer un bien…</option>{available.map((p) => <option key={p._id} value={p._id}>{propertyLabel(p)}</option>)}</select>
           <button className="btn" disabled={!pick}>Lier</button>
         </form>
       )}
+      <ErrorText>{error}</ErrorText>
     </section>
   );
 }

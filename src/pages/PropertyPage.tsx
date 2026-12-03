@@ -11,7 +11,7 @@ import { ContactPicker, contactArgs, type PickedContact } from "../components/Co
 import { DocumentsCard } from "../components/DocumentsCard";
 import { ErrorText, Field, PageHeader } from "../components/ui";
 import { formatAgo, formatFCFA } from "../../shared/format";
-import { errorMessage } from "../lib/errors";
+import { errorMessage, useErrorGuard } from "../lib/errors";
 import { parseAmount, resizeImage } from "../lib/images";
 import { NEEDS_CAPACITY, propertyLabel } from "./PropertiesPage";
 
@@ -107,7 +107,7 @@ function Photos({ propertyId, photos }: { propertyId: Id<"properties">; photos: 
   const removePhoto = useMutation(api.properties.removePhoto);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { error, setError, guard } = useErrorGuard();
   const [current, setCurrent] = useState(0);
   const [confirm, setConfirm] = useState(false);
   const shown = photos[Math.min(current, photos.length - 1)];
@@ -144,10 +144,10 @@ function Photos({ propertyId, photos }: { propertyId: Id<"properties">; photos: 
           <AuthedImage id={shown._id} alt={shown.caption || "Photo du bien"} className="max-h-[60vh] w-full rounded-xl bg-paper object-contain" />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <label htmlFor="ph-caption" className="sr-only">Légende</label>
-            <input id="ph-caption" key={shown._id} className="input flex-1 basis-48" placeholder="Légende" defaultValue={shown.caption} onBlur={(e) => e.target.value !== shown.caption && void updatePhoto({ id: shown._id, caption: e.target.value })} />
-            {current > 0 && <button className="btn btn-sm" onClick={() => void updatePhoto({ id: shown._id, move: "first" }).then(() => setCurrent(0))}>Mettre en couverture</button>}
+            <input id="ph-caption" key={shown._id} className="input flex-1 basis-48" placeholder="Légende" defaultValue={shown.caption} onBlur={(e) => e.target.value !== shown.caption && guard(updatePhoto({ id: shown._id, caption: e.target.value }))} />
+            {current > 0 && <button className="btn btn-sm" onClick={() => guard(updatePhoto({ id: shown._id, move: "first" }), () => setCurrent(0))}>Mettre en couverture</button>}
             {confirm ? <>
-              <button className="btn btn-sm text-late" onClick={() => void removePhoto({ id: shown._id }).then(() => { setConfirm(false); setCurrent(Math.max(0, current - 1)); })}>Confirmer la suppression</button>
+              <button className="btn btn-sm text-late" onClick={() => guard(removePhoto({ id: shown._id }), () => { setConfirm(false); setCurrent(Math.max(0, current - 1)); })}>Confirmer la suppression</button>
               <button className="btn btn-sm" onClick={() => setConfirm(false)}>Annuler</button>
             </> : <button className="btn btn-sm" onClick={() => setConfirm(true)}>Supprimer</button>}
           </div>
@@ -172,6 +172,7 @@ function LinkedDeals({ propertyId, deals }: { propertyId: Id<"properties">; deal
   const link = useMutation(api.properties.linkToDeal);
   const unlink = useMutation(api.properties.unlinkFromDeal);
   const [pick, setPick] = useState("");
+  const { error, guard } = useErrorGuard();
   const available = (all ?? []).filter((d) => !deals.some((x) => x.dealId === d._id));
   return (
     <section className="card p-4 sm:p-5" aria-labelledby="h-pdeals">
@@ -182,21 +183,22 @@ function LinkedDeals({ propertyId, deals }: { propertyId: Id<"properties">; deal
             <li key={d.linkId} className="flex flex-wrap items-center gap-2 py-2">
               <Link to={`/affaires/${d.dealId}`} className="link flex-1 basis-48">{d.title}</Link>
               <label className="sr-only" htmlFor={`ls-${d.linkId}`}>État pour {d.title}</label>
-              <select id={`ls-${d.linkId}`} className="input w-auto" value={d.state} onChange={(e) => void link({ dealId: d.dealId, propertyId, state: e.target.value as "shortlisted" })}>
+              <select id={`ls-${d.linkId}`} className="input w-auto" value={d.state} onChange={(e) => guard(link({ dealId: d.dealId, propertyId, state: e.target.value as "shortlisted" }))}>
                 {Object.entries(LINK_STATE).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
-              <button className="btn btn-sm" onClick={() => void unlink({ linkId: d.linkId })} aria-label={`Retirer le lien avec ${d.title}`}>Retirer</button>
+              <button className="btn btn-sm" onClick={() => guard(unlink({ linkId: d.linkId }))} aria-label={`Retirer le lien avec ${d.title}`}>Retirer</button>
             </li>
           ))}
         </ul>
       )}
       {available.length > 0 && (
-        <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (pick) void link({ dealId: pick as Id<"deals">, propertyId, state: "shortlisted" }).then(() => setPick("")); }}>
+        <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (pick) guard(link({ dealId: pick as Id<"deals">, propertyId, state: "shortlisted" }), () => setPick("")); }}>
           <label htmlFor="pd-pick" className="sr-only">Proposer pour une affaire</label>
           <select id="pd-pick" className="input" value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Proposer pour une affaire…</option>{available.map((d) => <option key={d._id} value={d._id}>{d.title}</option>)}</select>
           <button className="btn" disabled={!pick}>Lier</button>
         </form>
       )}
+      <ErrorText>{error}</ErrorText>
     </section>
   );
 }
