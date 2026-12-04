@@ -7,6 +7,7 @@ import type { Id } from "../../convex/_generated/dataModel";
 import { Dialog, ErrorText, Field, PageHeader } from "../components/ui";
 import { Icon } from "../components/icons";
 import { errorMessage } from "../lib/errors";
+import { DeleteRecord } from "../components/DeleteRecord";
 
 const empty = { name: "", organization: "", role: "", phone: "", email: "", notes: "" };
 
@@ -117,6 +118,7 @@ export function ContactPage() {
           <ErrorText>{error}</ErrorText>
         </form>
       </div>
+      <div className="mt-5 lg:ml-auto lg:w-[380px]"><DeleteRecord target={{ kind: "contact", id: data.contact._id }} /></div>
     </>
   );
 }

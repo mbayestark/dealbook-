@@ -17,6 +17,7 @@ import type * as lib_email from "../lib/email.js";
 import type * as lib_tokens from "../lib/tokens.js";
 import type * as lib_workspace from "../lib/workspace.js";
 import type * as properties from "../properties.js";
+import type * as removal from "../removal.js";
 import type * as seed from "../seed.js";
 import type * as test_setup from "../test.setup.js";
 import type * as workspace from "../workspace.js";
@@ -38,6 +39,7 @@ declare const fullApi: ApiFromModules<{
   "lib/tokens": typeof lib_tokens;
   "lib/workspace": typeof lib_workspace;
   "properties": typeof properties;
+  "removal": typeof removal;
   "seed": typeof seed;
   "test.setup": typeof test_setup;
   "workspace": typeof workspace;

@@ -26,6 +26,9 @@ Stack: React + Vite + Tailwind · Convex (database, auth, realtime) · Convex Au
 - **Retirer une personne** (admin, Paramètres → Personnes): their deals go to someone chosen in the dialog; their
   account, password and sessions are deleted (signed out everywhere at once); their name stays on the history as
   "ancien membre"; the address can be invited again.
+- **Supprimer** an affaire, a bien or a contact (any member, button at the bottom of its page): the dialog says what
+  goes with it (history, documents and photos, files included) and what stays, only unlinked. Cannot be undone.
+  Deleted seed entries are remembered, so re-running the seed import does not bring them back.
 - **Security headers:** `public/_headers` plus a Content-Security-Policy generated at build time by `vite.config.ts`
   (only this site and this app's Convex deployment; no inline script; the splash `<style>` allowed by its hash).
 - Seed import of the owner's portfolio from a private JSON file (not in git), safe to run twice.

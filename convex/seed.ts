@@ -34,7 +34,11 @@ export const importSeed = mutation({
 
     const counts = { contactsCreated: 0, contactsUpdated: 0, dealsCreated: 0, dealsUpdated: 0, links: 0, ownerFound: !!ownerMembership && ownerMembership.workspaceId === m.workspaceId };
     const contactIds = new Map<string, Id<"contacts">>();
+    const deleted = async (kind: "deal" | "contact", seedKey: string) =>
+      !!(await ctx.db.query("deletedSeeds").withIndex("by_workspace_kind_key", (q) => q.eq("workspaceId", m.workspaceId).eq("kind", kind).eq("seedKey", seedKey)).first());
+    const deletedContacts = new Set<string>();
     for (const c of data.contacts) {
+      if (await deleted("contact", c.key)) { deletedContacts.add(c.key); continue; } // deleted in the app: stays deleted
       const existing = await ctx.db.query("contacts").withIndex("by_workspace_seedKey", (q) => q.eq("workspaceId", m.workspaceId).eq("seedKey", c.key)).first();
       if (existing) {
         await ctx.db.patch(existing._id, { name: c.name, organization: c.organization, role: c.role, updatedBy: m.userId, updatedAt: Date.now() });
@@ -47,6 +51,7 @@ export const importSeed = mutation({
     }
 
     for (const d of data.deals) {
+      if (await deleted("deal", d.key)) continue; // deleted in the app: stays deleted
       // An empty type means "not classified yet": the owner sets it in the app.
       const typeId = d.type.trim() ? await createCategory(ctx, m, "dealType", d.type) : undefined;
       const existing = await ctx.db.query("deals").withIndex("by_workspace_seedKey", (q) => q.eq("workspaceId", m.workspaceId).eq("seedKey", d.key)).first();
@@ -67,6 +72,7 @@ export const importSeed = mutation({
       }
       const links = await ctx.db.query("dealContacts").withIndex("by_deal", (q) => q.eq("dealId", dealId)).collect();
       for (const key of d.contactKeys) {
+        if (deletedContacts.has(key)) continue;
         const contactId = contactIds.get(key);
         if (!contactId) throw new ConvexError(`Contact inconnu dans le fichier : ${key}`);
         if (!links.some((l) => l.contactId === contactId)) {

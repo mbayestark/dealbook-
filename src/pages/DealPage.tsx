@@ -16,6 +16,7 @@ import { dayKey, isStale } from "../../shared/rules";
 import { parseLocalDateTime, toLocalDateTime } from "../../shared/digest";
 import { errorMessage } from "../lib/errors";
 import { todayKey } from "../lib/dates";
+import { DeleteRecord } from "../components/DeleteRecord";
 
 export function DealPage() {
   const { id } = useParams();
@@ -97,6 +98,7 @@ export function DealPage() {
         <div className={`space-y-5 ${show("apercu")}`}>
           <ContactsCard dealId={deal._id} contacts={data.contacts} />
           <DetailsCard deal={deal} cats={cats} members={members} />
+          <DeleteRecord target={{ kind: "deal", id: deal._id }} />
         </div>
       </div>
       <LogInteractionDialog open={logOpen} onClose={() => setLogOpen(false)} dealId={deal._id} dealTitle={deal.title} currentStageId={deal.stageId} />

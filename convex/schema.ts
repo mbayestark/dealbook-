@@ -30,6 +30,13 @@ export default defineSchema({
     .index("by_user", ["userId"])
     .index("by_workspace", ["workspaceId"]),
 
+  // Seed keys of deals and contacts deleted in the app: a re-run of the seed import must not bring them back.
+  deletedSeeds: defineTable({
+    workspaceId: v.id("workspaces"),
+    kind: v.union(v.literal("deal"), v.literal("contact")),
+    seedKey: v.string(),
+  }).index("by_workspace_kind_key", ["workspaceId", "kind", "seedKey"]),
+
   // People removed from the workspace: their account is deleted, their name stays on the history they wrote.
   formerMembers: defineTable({
     workspaceId: v.id("workspaces"),

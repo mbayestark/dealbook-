@@ -14,6 +14,7 @@ import { formatAgo, formatFCFA } from "../../shared/format";
 import { errorMessage, useErrorGuard } from "../lib/errors";
 import { parseAmount, resizeImage } from "../lib/images";
 import { NEEDS_CAPACITY, propertyLabel } from "./PropertiesPage";
+import { DeleteRecord } from "../components/DeleteRecord";
 
 export const LINK_STATE: Record<string, string> = { suggested: "Suggéré", shortlisted: "Retenu", rejected: "Écarté" };
 
@@ -35,7 +36,10 @@ export function PropertyPage() {
           <DocumentsCard target={{ kind: "property", id: p._id }} />
           <LinkedDeals propertyId={p._id} deals={data.deals} />
         </div>
-        <PropertyForm property={p} cats={cats} owner={data.owner} referrer={data.referrer} />
+        <div className="space-y-5">
+          <PropertyForm property={p} cats={cats} owner={data.owner} referrer={data.referrer} />
+          <DeleteRecord target={{ kind: "property", id: p._id }} />
+        </div>
       </div>
     </>
   );

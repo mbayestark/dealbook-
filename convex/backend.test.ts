@@ -657,3 +657,83 @@ describe("removing a member (admin)", () => {
     await expect(admin.as.mutation(api.workspace.removeMember, { userId: stranger, reassignTo: admin.userId })).rejects.toThrow("Introuvable");
   });
 });
+
+describe("deleting deals, contacts and properties", () => {
+  const cat = async (as: { query: Function }, list: string, name: string) =>
+    ((await as.query(api.categories.list, {})) as { _id: string; list: string; name: string }[]).find((c) => c.list === list && c.name === name)!._id as Id<"categories">;
+  const file = (t: ReturnType<typeof convexTest>, type = "application/pdf") => t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(100)], { type })));
+  const count = (t: ReturnType<typeof convexTest>) => t.run(async (ctx) => {
+    const n = async (table: "deals" | "contacts" | "properties" | "interactions" | "dealContacts" | "dealProperties" | "documents" | "photos") => (await ctx.db.query(table).collect()).length;
+    return { deals: await n("deals"), contacts: await n("contacts"), properties: await n("properties"), interactions: await n("interactions"), dealContacts: await n("dealContacts"), dealProperties: await n("dealProperties"), documents: await n("documents"), photos: await n("photos"), files: (await ctx.db.system.query("_storage").collect()).length };
+  });
+
+  async function world() {
+    const { t, admin, owner } = await setup();
+    const contact = await owner.as.mutation(api.contacts.create, { name: "M. Contact", organization: "", role: "", phone: "", email: "", notes: "" });
+    const deal = await owner.as.mutation(api.deals.create, { title: "Affaire à supprimer" });
+    await owner.as.mutation(api.deals.linkContact, { dealId: deal, contactId: contact });
+    await owner.as.mutation(api.deals.logInteraction, { dealId: deal, date: "2026-12-01", kind: "call", summary: "Appel", nextAction: "Rappeler", nextActionDate: "2026-12-04" });
+    await owner.as.mutation(api.documents.attach, { target: { kind: "deal", id: deal }, storageId: await file(t), name: "a.pdf" });
+    const property = await owner.as.mutation(api.properties.create, { typeId: await cat(owner.as, "propertyType", "Hôtel"), title: "Hôtel", ownerContactId: contact, referredByContactId: contact });
+    await owner.as.mutation(api.properties.addPhoto, { propertyId: property, storageId: await file(t, "image/jpeg") });
+    await owner.as.mutation(api.documents.attach, { target: { kind: "property", id: property }, storageId: await file(t), name: "titre.pdf" });
+    await owner.as.mutation(api.properties.linkToDeal, { dealId: deal, propertyId: property, state: "shortlisted" });
+    return { t, admin, owner, contact, deal, property };
+  }
+
+  it("the confirmation shows what goes with it", async () => {
+    const { owner, contact, deal, property } = await world();
+    expect(await owner.as.query(api.removal.impact, { kind: "deal", id: deal })).toEqual({ kind: "deal", title: "Affaire à supprimer", interactions: 1, documents: 1, contacts: 1, properties: 1 });
+    expect(await owner.as.query(api.removal.impact, { kind: "property", id: property })).toEqual({ kind: "property", title: "Hôtel", photos: 1, documents: 1, deals: 1 });
+    expect(await owner.as.query(api.removal.impact, { kind: "contact", id: contact })).toEqual({ kind: "contact", title: "M. Contact", deals: 1, properties: 1 });
+  });
+
+  it("a deal goes with its history, documents and links; contacts and properties stay", async () => {
+    const { t, owner, deal } = await world();
+    await owner.as.mutation(api.removal.deal, { id: deal });
+    expect(await count(t)).toEqual({ deals: 0, contacts: 1, properties: 1, interactions: 0, dealContacts: 0, dealProperties: 0, documents: 1, photos: 1, files: 2 });
+    expect(await owner.as.query(api.deals.get, { id: deal })).toBeNull();
+  });
+
+  it("a property goes with its photos, documents and deal links; the deal stays", async () => {
+    const { t, owner, property } = await world();
+    await owner.as.mutation(api.removal.property, { id: property });
+    expect(await count(t)).toEqual({ deals: 1, contacts: 1, properties: 0, interactions: 1, dealContacts: 1, dealProperties: 0, documents: 1, photos: 0, files: 1 });
+  });
+
+  it("a contact is unlinked from deals and properties, which stay", async () => {
+    const { t, owner, contact, property } = await world();
+    await owner.as.mutation(api.removal.contact, { id: contact });
+    expect(await count(t)).toMatchObject({ deals: 1, contacts: 0, properties: 1, dealContacts: 0 });
+    const p = await owner.as.query(api.properties.get, { id: property });
+    expect(p).toMatchObject({ owner: null, referrer: null });
+  });
+
+  it("another workspace's records cannot be deleted", async () => {
+    const { t, owner, deal } = await world();
+    const other = await t.run(async (ctx) => {
+      const ws = await ctx.db.insert("workspaces", { name: "Autre", accentColor: "#000000", staleDays: 14, createdAt: 0 });
+      const u = await ctx.db.insert("users", { email: "autre@example.test" });
+      await ctx.db.insert("memberships", { workspaceId: ws, userId: u, role: "admin", displayName: "Autre" });
+      return u;
+    });
+    const stranger = t.withIdentity({ subject: `${other}|session` });
+    await expect(stranger.mutation(api.removal.deal, { id: deal })).rejects.toThrow("Introuvable");
+    await expect(stranger.query(api.removal.impact, { kind: "deal", id: deal })).rejects.toThrow("Introuvable");
+    expect((await count(t)).deals).toBe(1);
+    void owner;
+  });
+
+  it("re-running the seed import does not bring back what was deleted", async () => {
+    const { admin } = await setup();
+    const data = { version: 1 as const, ownerEmail: OWNER, contacts: [{ key: "c1", name: "Contact Un", organization: "", role: "" }, { key: "c2", name: "Contact Deux", organization: "", role: "" }], deals: [{ key: "d1", title: "Un", type: "", contactKeys: ["c1"], zones: [] }, { key: "d2", title: "Deux", type: "", contactKeys: ["c1"], zones: [] }] };
+    await admin.as.mutation(api.seed.importSeed, { data });
+    const deals = await admin.as.query(api.deals.list, {});
+    await admin.as.mutation(api.removal.deal, { id: deals.find((d) => d.title === "Un")!._id });
+    const contacts = await admin.as.query(api.contacts.list, {});
+    await admin.as.mutation(api.removal.contact, { id: contacts.find((c) => c.name === "Contact Un")!._id });
+    await admin.as.mutation(api.seed.importSeed, { data });
+    expect((await admin.as.query(api.deals.list, {})).map((d) => d.title)).toEqual(["Deux"]);
+    expect((await admin.as.query(api.contacts.list, {})).map((c) => c.name)).toEqual(["Contact Deux"]);
+  });
+});
